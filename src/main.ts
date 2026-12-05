@@ -1,0 +1,141 @@
+import { Engine, Scene } from './engine/engine';
+import { GameShell, GameDef, loadProfile } from './engine/shell';
+import { W, H, fmtTime } from './engine/util';
+import { pal, sky, drawSnowman, drawTree } from './engine/gfx';
+import { Ui, text, panel, stars, wrap } from './engine/ui';
+import { ACTIONS, keyName, Action } from './engine/input';
+import { saveSettings } from './engine/save';
+
+type Loader = () => Promise<{ default: GameDef }>;
+export const GAMES: { id: string; load: Loader }[] = [
+  { id: 'smash', load: () => import('./games/smash') },
+  { id: 'forge', load: () => import('./games/forge') },
+  { id: 'express', load: () => import('./games/express') },
+  { id: 'defense', load: () => import('./games/defense') },
+  { id: 'sleigh', load: () => import('./games/sleigh') },
+];
+const META: Record<string, { title: string; tag: string; color: string; levels: number }> = {
+  smash: { title: 'Snowman Smash', tag: 'Snowball arena battles', color: '#a02840', levels: 10 },
+  forge: { title: 'Frosty Forge', tag: 'Roll, stack & dress snowmen', color: '#1f7a6a', levels: 8 },
+  express: { title: 'North Pole Express', tag: 'Precision platforming', color: '#3a4fb0', levels: 48 },
+  defense: { title: 'Elf Defense', tag: 'Toy workshop tower defense', color: '#6a3a9a', levels: 5 },
+  sleigh: { title: 'Midnight Sleigh', tag: 'Roguelite sleigh flight', color: '#b07a1a', levels: 4 },
+};
+
+class Hub implements Scene {
+  ui = new Ui(); t = 0; page: 'main' | 'settings' | 'loading' = 'main'; msg = '';
+  rebind: Action | null = null;
+  constructor(public e: Engine) {}
+  enter() { this.e.music('hub', 0.3); }
+  async open(id: string) {
+    this.page = 'loading'; this.msg = 'Loading…';
+    try {
+      const def = (await GAMES.find((g) => g.id === id)!.load()).default;
+      const shell = new GameShell(this.e, def, () => this.e.setScene(this));
+      this.e.setScene(shell);
+      (window as any).__frostbound.shell = shell;
+    } catch (err) { this.page = 'main'; console.error(err); }
+  }
+  update(dt: number) {
+    this.t += dt;
+    const e = this.e, s = e.settings;
+    const id = this.ui.clicked(e);
+    if (e.input.mdown && this.page === 'settings') {
+      const m = /^(master|music|sfx)$/;
+      for (const b of this.ui.btns) if (m.test(b.id) && e.input.mx >= b.x && e.input.mx <= b.x + b.w && e.input.my >= b.y - 10 && e.input.my <= b.y + b.h + 10) {
+        (s as any)[b.id] = Math.round(Math.max(0, Math.min(1, (e.input.mx - b.x) / b.w)) * 20) / 20; e.applySettings();
+      }
+    }
+    if (!id) return;
+    if (this.page === 'main') {
+      if (id === 'settings') this.page = 'settings';
+      else if (id.startsWith('g:')) void this.open(id.slice(2));
+    } else if (this.page === 'settings') {
+      if (id === 'close') this.page = 'main';
+      else if (id === 'rm') { s.reducedMotion = !s.reducedMotion; e.applySettings(); }
+      else if (id === 'cb') { s.colorblind = !s.colorblind; e.applySettings(); }
+      else if (id === 'ql') { s.quality = s.quality === 'high' ? 'low' : 'high'; e.applySettings(); }
+      else if (id === 'diff') { s.difficulty = s.difficulty === 'easy' ? 'normal' : s.difficulty === 'normal' ? 'hard' : 'easy'; e.applySettings(); }
+      else if (id === 'resetkeys') { s.keys = {}; e.applySettings(); }
+      else if (id.startsWith('key:')) {
+        const a = id.slice(4) as Action; this.rebind = a;
+        e.input.rebinding = (code) => { s.keys[a] = [code]; this.rebind = null; e.applySettings(); };
+      }
+    }
+  }
+  draw(g: CanvasRenderingContext2D) {
+    const e = this.e; this.ui.begin();
+    sky(g, 'hub', pal.night, '#27407f', this.t);
+    g.fillStyle = pal.snow; g.beginPath(); g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 40) g.lineTo(x, H - 70 + Math.sin(x * 0.01) * 16);
+    g.lineTo(W, H); g.fill();
+    for (let i = 0; i < 8; i++) drawTree(g, 60 + i * 175, H - 60 + (i % 2) * 12, 1 + (i % 3) * 0.2, true, true, this.t);
+    e.snow.draw(g, e.settings.quality === 'low' ? 40 : undefined);
+    text(g, 'FROSTBOUND', W / 2, 92, 72, '#fff', 'center', true, true);
+    text(g, 'Five Christmas games starring a very determined snowman', W / 2, 130, 22, pal.ice, 'center');
+    if (this.page === 'settings') return this.drawSettings(g);
+    const order = GAMES.map((x) => x.id);
+    order.forEach((id, i) => {
+      const m = META[id], row = i < 3 ? 0 : 1, n = row === 0 ? 3 : 2, idx = row === 0 ? i : i - 3;
+      const cw = 360, ch = 200, gap = 30, total = n * cw + (n - 1) * gap;
+      const x = (W - total) / 2 + idx * (cw + gap), y = 170 + row * (ch + 24);
+      const hov = e.input.mx > x && e.input.mx < x + cw && e.input.my > y && e.input.my < y + ch;
+      g.save(); if (hov) { g.translate(0, -4); }
+      this.ui.btns.push({ id: `g:${id}`, x, y, w: cw, h: ch, enabled: true });
+      g.fillStyle = m.color; g.globalAlpha = 0.95; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.fill(); g.globalAlpha = 1;
+      g.strokeStyle = hov ? pal.gold : 'rgba(255,255,255,.4)'; g.lineWidth = hov ? 4 : 2; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.stroke();
+      const looks = [{ hat: 'top' as const, scarf: pal.bad }, { hat: 'santa' as const, scarf: pal.teal }, { hat: 'beanie' as const, scarf: pal.gold }, { hat: 'crown' as const, scarf: pal.pink }, { hat: 'wizard' as const, scarf: pal.ice }];
+      drawSnowman(g, x + 70, y + 150, 1.5, { ...looks[i], hatColor: pal.ink, tilt: Math.sin(this.t * 2 + i) * 0.05, mood: 'grin' });
+      text(g, m.title, x + 140, y + 60, 28, '#fff', 'left', true);
+      text(g, m.tag, x + 140, y + 90, 18, 'rgba(255,255,255,.85)', 'left');
+      const p = loadProfile(id, m.levels);
+      const done = p.stars.filter((s) => s > 0).length;
+      text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
+      text(g, p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
+      g.restore();
+    });
+    this.ui.button(g, e, 'settings', W - 190, 30, 160, 46, 'Settings', { color: '#3a3f7a', size: 20 });
+    text(g, 'Original art, music & code · no external assets', W / 2, H - 14, 14, 'rgba(255,255,255,.6)', 'center');
+    if (this.page === 'loading') { panel(g, W / 2 - 150, H / 2 - 40, 300, 80); text(g, this.msg, W / 2, H / 2 + 8, 26, '#fff', 'center', true); }
+  }
+  drawSettings(g: CanvasRenderingContext2D) {
+    const e = this.e, s = e.settings;
+    panel(g, 140, 150, W - 280, 520, 0.92);
+    text(g, 'Settings', 180, 205, 36, '#fff', 'left', true);
+    const slider = (id: 'master' | 'music' | 'sfx', label: string, y: number) => {
+      text(g, label, 180, y + 8, 20, '#fff'); const x = 320, w = 260;
+      this.ui.btns.push({ id, x, y: y - 8, w, h: 22, enabled: true });
+      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x, y - 2, w, 10); g.fillStyle = pal.gold; g.fillRect(x, y - 2, w * s[id], 10);
+      g.beginPath(); g.arc(x + w * s[id], y + 3, 10, 0, 6.3); g.fill();
+    };
+    slider('master', 'Master', 250); slider('music', 'Music', 295); slider('sfx', 'Effects', 340);
+    const on = (b: boolean) => (b ? 'On' : 'Off');
+    this.ui.button(g, e, 'rm', 180, 380, 400, 46, `Reduced motion: ${on(s.reducedMotion)}`, { size: 18 });
+    this.ui.button(g, e, 'cb', 180, 436, 400, 46, `Colorblind-safe colors: ${on(s.colorblind)}`, { size: 18 });
+    this.ui.button(g, e, 'ql', 180, 492, 400, 46, `Quality: ${s.quality}`, { size: 18 });
+    this.ui.button(g, e, 'diff', 180, 548, 400, 46, `Difficulty: ${s.difficulty}`, { size: 18 });
+    text(g, 'Key bindings (click to remap)', 640, 250, 22, pal.gold, 'left', true);
+    ACTIONS.forEach((a, i) => {
+      const y = 270 + i * 44;
+      this.ui.button(g, e, `key:${a}`, 640, y, 460, 38, this.rebind === a ? `${a}: press a key…` : `${a}: ${e.input.bindings[a].map(keyName).join(' / ')}`, { size: 16 });
+    });
+    this.ui.button(g, e, 'resetkeys', 640, 630, 220, 34, 'Reset keys', { size: 16, color: '#3a3f7a' });
+    this.ui.button(g, e, 'close', 180, 610, 200, 48, 'Done');
+    wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', 880, 640, 200, 18, 13, pal.ice);
+    saveSettings(s);
+  }
+}
+
+function boot() {
+  const root = document.getElementById('app')!;
+  const engine = new Engine(root);
+  (window as any).__frostbound = { engine, shell: null, GAMES };
+  const hub = new Hub(engine);
+  engine.setScene(hub);
+  engine.start();
+  const h = location.hash.replace('#', '');
+  if (GAMES.some((g) => g.id === h)) void hub.open(h);
+  window.addEventListener('hashchange', () => { const n = location.hash.replace('#', ''); if (GAMES.some((g) => g.id === n)) void hub.open(n); });
+}
+boot();
+void stars;
