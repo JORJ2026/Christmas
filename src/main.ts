@@ -5,7 +5,7 @@ import { pal, sky, drawSnowman, drawTree, village, stringLights } from './engine
 import { Ui, text, panel, stars, wrap } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
 import { saveSettings, save } from './engine/save';
-import { isMobile, isIOS, isStandalone } from './engine/device';
+import { isMobile, isIOS, isStandalone, isCoarse } from './engine/device';
 declare const __APP_VERSION__: string;
 const GFX_ORDER = ['potato', 'low', 'medium', 'high', 'ultra', 'super'] as const;
 const GFX_NAMES: Record<string, string> = { potato: 'Potato', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', super: 'Supercomputer' };
@@ -36,6 +36,25 @@ class Hub implements Scene {
   rebind: Action | null = null; confirmReset = 0;
   constructor(public e: Engine) {}
   enter() { this.e.music('hub', 0.3); }
+  exit() { this.hidePreview(); }
+  hoverInfo: { id: string; x: number; y: number; cw: number; ch: number; b3: { x: number; y: number; w: number; h: number }; onBtn: boolean; d3: boolean } | null = null;
+  prevBox: HTMLDivElement | null = null; prevImg: HTMLImageElement | null = null; prevLabel: HTMLDivElement | null = null; prevKey = '';
+  hidePreview() { if (this.prevBox) this.prevBox.style.display = 'none'; this.prevKey = ''; }
+  /** Hovering a card plays a looping GIF of that game mode; hovering the small toggle previews the other mode. */
+  updatePreview() {
+    const h = this.hoverInfo;
+    if (!h || this.page !== 'main' || isCoarse) return this.hidePreview();
+    if (!this.prevBox) {
+      const box = document.createElement('div'), img = document.createElement('img'), lab = document.createElement('div');
+      box.style.cssText = 'position:fixed;z-index:4;pointer-events:none;overflow:hidden;background:#0b1430;display:none'; img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; img.alt = '';
+      lab.style.cssText = 'position:absolute;left:0;bottom:0;padding:5px 10px;font:700 13px system-ui;color:#fff;background:rgba(11,20,48,.85);letter-spacing:.04em';
+      img.onerror = () => { box.style.display = 'none'; }; box.append(img, lab); document.body.appendChild(box); this.prevBox = box; this.prevImg = img; this.prevLabel = lab;
+    }
+    const mode3d = h.onBtn ? !h.d3 : h.d3, key = `${h.id}-${mode3d ? '3d' : '2d'}`, r = this.e.canvas.getBoundingClientRect(), k = r.width / W, box = this.prevBox!;
+    if (key !== this.prevKey) { this.prevKey = key; this.prevImg!.src = `./previews/${key}.gif`; this.prevLabel!.textContent = `${META[h.id].title} · ${mode3d ? '3D open world' : 'Classic 2D'}${h.onBtn ? ' (click to switch)' : ''}`; }
+    const w = h.cw * k, hh = h.ch * k, bx = (h.b3.x - h.x) * k, by = (h.b3.y - h.y) * k, bw = h.b3.w * k, bh = h.b3.h * k;
+    box.style.cssText += `;display:block;left:${r.left + h.x * k}px;top:${r.top + h.y * k}px;width:${w}px;height:${hh}px;clip-path:path(evenodd,'M0 0H${w}V${hh}H0Z M${bx} ${by}h${bw}v${bh}h${-bw}Z')`;
+  }
   async open(id: string) {
     this.page = 'loading'; this.msg = 'Loading…';
     try {
@@ -100,32 +119,35 @@ class Hub implements Scene {
     let totalStars = 0; for (const gm of GAMES) totalStars += loadProfile(gm.id, META[gm.id].levels).stars.reduce((a, b) => a + b, 0);
     text(g, `Five Christmas games starring a very determined snowman  ·  ★ ${totalStars} collected`, W / 2, 130, 22, pal.ice, 'center');
     for (let i = 0; i < 7; i++) { const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + i * 1.7); g.globalAlpha = tw; g.fillStyle = pal.gold; g.beginPath(); g.arc(W / 2 - 300 + i * 100 + Math.sin(i) * 20, 40 + Math.cos(i * 2) * 14, 2 + tw * 2, 0, 6.3); g.fill(); } g.globalAlpha = 1;
+    if (this.page !== 'main') this.hidePreview();
     if (this.page === 'settings') return this.drawSettings(g);
-    const order = GAMES.map((x) => x.id);
+    const order = GAMES.map((x) => x.id); this.hoverInfo = null;
     order.forEach((id, i) => {
       const m = META[id], row = i < 3 ? 0 : 1, n = row === 0 ? 3 : 2, idx = row === 0 ? i : i - 3;
       const cw = 360, ch = 200, gap = 30, total = n * cw + (n - 1) * gap;
       const x = (W - total) / 2 + idx * (cw + gap), y = 170 + row * (ch + 24);
       const hov = e.input.mx > x && e.input.mx < x + cw && e.input.my > y && e.input.my < y + ch;
       g.save(); if (hov) { g.translate(0, -4); }
-      const d3 = default3d(), b3 = { x: x + cw - 96, y: y + ch - 52, w: 82, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h;
+      const d3 = default3d(), b3 = { x: x + cw - 96, y: y + ch - 52, w: 82, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h; const pv = (hov || hov3) && !isCoarse && this.page === 'main';
+      if (hov || hov3) this.hoverInfo = { id, x, y, cw, ch, b3, onBtn: hov3, d3 };
       this.ui.btns.push({ id: d3 ? `g:${id}` : `g3:${id}`, ...b3, enabled: true });
       this.ui.btns.push({ id: d3 ? `g3:${id}` : `g:${id}`, x, y, w: cw, h: ch, enabled: true });
       g.fillStyle = m.color; g.globalAlpha = 0.95; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.fill(); g.globalAlpha = 1;
       g.strokeStyle = hov ? pal.gold : 'rgba(255,255,255,.4)'; g.lineWidth = hov ? 4 : 2; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.stroke();
       const looks = [{ hat: 'top' as const, scarf: pal.bad }, { hat: 'santa' as const, scarf: pal.teal }, { hat: 'beanie' as const, scarf: pal.gold }, { hat: 'crown' as const, scarf: pal.pink }, { hat: 'wizard' as const, scarf: pal.ice }];
-      drawSnowman(g, x + 70, y + 150, 1.5, { ...looks[i], hatColor: pal.ink, tilt: Math.sin(this.t * 2 + i) * 0.05, mood: 'grin' });
-      text(g, m.title, x + 140, y + 60, 28, '#fff', 'left', true);
-      text(g, m.tag, x + 140, y + 90, 18, 'rgba(255,255,255,.85)', 'left');
+      if (!pv) drawSnowman(g, x + 70, y + 150, 1.5, { ...looks[i], hatColor: pal.ink, tilt: Math.sin(this.t * 2 + i) * 0.05, mood: 'grin' });
+      if (!pv) text(g, m.title, x + 140, y + 60, 28, '#fff', 'left', true);
+      if (!pv) text(g, m.tag, x + 140, y + 90, 18, 'rgba(255,255,255,.85)', 'left');
       const p = loadProfile(id, m.levels);
       const done = p.stars.filter((s) => s > 0).length;
-      text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
-      text(g, d3 ? 'Play 3D ▶' : p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
+      if (!pv) text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
+      if (!pv) text(g, d3 ? 'Play 3D ▶' : p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
       g.save(); g.fillStyle = hov3 ? '#ffd36b' : '#0b1430'; g.strokeStyle = pal.gold; g.lineWidth = 2; g.beginPath(); g.roundRect(b3.x, b3.y, b3.w, b3.h, 10); g.fill(); g.stroke(); g.restore();
       text(g, d3 ? '2D' : '3D ◆', b3.x + b3.w / 2, b3.y + 26, 19, hov3 ? '#0b1430' : pal.gold, 'center', true);
-      if (p.seconds === 0) { g.fillStyle = pal.gold; g.beginPath(); g.roundRect(x + cw - 64, y + 12, 52, 24, 12); g.fill(); text(g, 'NEW', x + cw - 38, y + 29, 14, pal.ink, 'center', true); }
+      if (p.seconds === 0 && !pv) { g.fillStyle = pal.gold; g.beginPath(); g.roundRect(x + cw - 64, y + 12, 52, 24, 12); g.fill(); text(g, 'NEW', x + cw - 38, y + 29, 14, pal.ink, 'center', true); }
       g.restore();
     });
+    this.updatePreview();
     this.ui.button(g, e, 'settings', W - 190, 30, 160, 46, 'Settings', { color: '#3a3f7a', size: 20 });
     text(g, `Original art, music & code · no external assets · M mute · F fullscreen · v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`, W / 2, H - 14, 14, 'rgba(255,255,255,.6)', 'center');
     if (this.page === 'loading') { panel(g, W / 2 - 150, H / 2 - 40, 300, 80); text(g, this.msg, W / 2, H / 2 + 8, 26, '#fff', 'center', true); }

@@ -12,6 +12,10 @@ Five original, snowman-starring Christmas games in the browser, built with TypeS
 
 **Play:** https://jackrose2029.github.io/OneShotA/ once GitHub Pages is enabled (repo Settings > Pages > Source: GitHub Actions). The `Deploy to GitHub Pages` workflow then publishes every push to `main`.
 
+## Hover previews
+
+Hovering a game card on the hub plays a looping GIF of that game's gameplay (the card's default mode; hover the small 2D/3D button to preview the other mode). The clips live in `public/previews/` and are regenerated with `node tests/previews.mjs` followed by `python3 tools/make_gifs.py`. The UI uses square corners throughout.
+
 ## 3D open-world mode
 
 Every game card on the hub has a **3D ◆** button (or open `/#smash3d`, `/#forge3d`, `/#express3d`, `/#defense3d`, `/#sleigh3d`). Each game is reimagined as a third-person, open-world experience built on Three.js with procedural terrain, a moonlit sky with aurora, villages, trees and falling snow, and no external assets.

@@ -109,14 +109,14 @@ export function sleigh3d(): Mode3D {
   function hud() {
     let near: House | null = null, nd = 1e9; for (const t of targets) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < nd) { nd = d; near = t; } }
     const mm = 64; let dots = ''; const c = Math.cos(yaw), s = Math.sin(yaw);
-    const dot = (x: number, z: number, col: string, sz: number) => { const dx = x - pos.x, dz = z - pos.z, rx = (dx * c - dz * s) / 500, rz = (dx * s + dz * c) / 500, k = Math.hypot(rx, rz) > 1 ? 1 / Math.hypot(rx, rz) : 1; dots += `<i style="position:absolute;left:${mm + rx * k * mm - sz / 2}px;top:${mm - rz * k * mm - sz / 2}px;width:${sz}px;height:${sz}px;border-radius:50%;background:${col}"></i>`; };
+    const dot = (x: number, z: number, col: string, sz: number) => { const dx = x - pos.x, dz = z - pos.z, rx = (dx * c - dz * s) / 500, rz = (dx * s + dz * c) / 500, k = Math.hypot(rx, rz) > 1 ? 1 / Math.hypot(rx, rz) : 1; dots += `<i style="position:absolute;left:${mm + rx * k * mm - sz / 2}px;top:${mm - rz * k * mm - sz / 2}px;width:${sz}px;height:${sz}px;border-radius:0;background:${col}"></i>`; };
     targets.forEach((t) => dot(t.x, t.z, '#ffd36b', 8)); wraiths.forEach((x) => dot(x.g.position.x, x.g.position.z, '#c27aff', 6));
     let arrow = ''; if (near) { const ang = Math.atan2(near.x - pos.x, near.z - pos.z) - yaw + Math.PI; arrow = `<div style="display:flex;align-items:center;gap:10px;margin-top:10px"><div style="font-size:26px;transform:rotate(${(ang * 180) / Math.PI}deg)">▲</div><div>Chimney ${Math.round(nd)} m<br><span style="font-size:13px;opacity:.8">${nd < 55 ? 'IN RANGE — Space to drop!' : 'follow the golden beam'}</span></div></div>`; }
     const m = Math.floor(timeLeft / 60), sc = String(Math.floor(timeLeft % 60)).padStart(2, '0');
     return `<div style="position:absolute;left:18px;top:14px">${w.bar('Health', hp, 6, '#ff5a6a')}<div style="font-size:20px;font-weight:700;margin-top:4px">Gifts ${delivered}/${GOAL}</div><div style="font-size:15px;opacity:.9">Dawn in ${m}:${sc} · Score ${score}</div>${arrow}</div>
     <div style="position:absolute;right:110px;top:14px;font-size:14px;opacity:.8;text-align:right">${Math.round(speed * 3.6)} km/h · alt ${Math.round(pos.y - w.height(pos.x, pos.z))} m<br>Best ${best().score}</div>
-    <div style="position:absolute;left:18px;bottom:18px;width:${mm * 2}px;height:${mm * 2}px;border-radius:50%;background:#0b1430aa;border:2px solid #fff6"><i style="position:absolute;left:${mm - 4}px;top:${mm - 4}px;width:8px;height:8px;background:#7fe3ff;border-radius:50%"></i>${dots}</div>
-    <div style="position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:2px solid #9ef0e099;border-radius:50%"></div>`;
+    <div style="position:absolute;left:18px;bottom:18px;width:${mm * 2}px;height:${mm * 2}px;border-radius:0;background:#0b1430aa;border:2px solid #fff6"><i style="position:absolute;left:${mm - 4}px;top:${mm - 4}px;width:8px;height:8px;background:#7fe3ff;border-radius:0"></i>${dots}</div>
+    <div style="position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px;border:2px solid #9ef0e099;border-radius:0"></div>`;
   }
   return mode;
 }

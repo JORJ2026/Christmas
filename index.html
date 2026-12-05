@@ -26,7 +26,7 @@
   #app { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
   canvas#game { background: #0b1430; image-rendering: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
   .touch { display: none } body.playing .touch { display: block }
-  .touch button { position: fixed; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(168,216,255,.6);
+  .touch button { position: fixed; width: 64px; height: 64px; border-radius:0; border: 2px solid rgba(168,216,255,.6);
     background: rgba(30,60,140,.55); color: #fff; font: bold 22px system-ui; z-index: 5; touch-action: none; }
     .touch .tl { left: calc(16px + env(safe-area-inset-left)); bottom: calc(80px + env(safe-area-inset-bottom)) } .touch .tr { left: calc(100px + env(safe-area-inset-left)); bottom: calc(80px + env(safe-area-inset-bottom)) }
   .touch .tu { left: calc(58px + env(safe-area-inset-left)); bottom: calc(148px + env(safe-area-inset-bottom)) } .touch .td { left: calc(58px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)) }

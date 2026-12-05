@@ -124,8 +124,8 @@ export function smash3d(): Mode3D {
   }
   function minimap() {
     let dots = ''; const s = 64, yaw = w.camYaw;
-    for (const f of foes) { const dx = f.g.position.x - pl.pos.x, dz = f.g.position.z - pl.pos.z, c = Math.cos(yaw), si = Math.sin(yaw), rx = (dx * c - dz * si) / 90, rz = -(dx * si + dz * c) / 90; if (Math.abs(rx) < 1 && Math.abs(rz) < 1) dots += `<i style="position:absolute;left:${s + rx * s - 3}px;top:${s + rz * s - 3}px;width:6px;height:6px;border-radius:3px;background:${f.kind === 'boss' ? '#ffc531' : '#ff5a6a'}"></i>`; }
-    return `<div style="position:absolute;left:18px;bottom:18px;width:${s * 2}px;height:${s * 2}px;border-radius:50%;background:#0b1430aa;border:2px solid #fff6"><i style="position:absolute;left:${s - 4}px;top:${s - 4}px;width:8px;height:8px;border-radius:4px;background:#7fe3ff"></i>${dots}</div>`;
+    for (const f of foes) { const dx = f.g.position.x - pl.pos.x, dz = f.g.position.z - pl.pos.z, c = Math.cos(yaw), si = Math.sin(yaw), rx = (dx * c - dz * si) / 90, rz = -(dx * si + dz * c) / 90; if (Math.abs(rx) < 1 && Math.abs(rz) < 1) dots += `<i style="position:absolute;left:${s + rx * s - 3}px;top:${s + rz * s - 3}px;width:6px;height:6px;border-radius:0;background:${f.kind === 'boss' ? '#ffc531' : '#ff5a6a'}"></i>`; }
+    return `<div style="position:absolute;left:18px;bottom:18px;width:${s * 2}px;height:${s * 2}px;border-radius:0;background:#0b1430aa;border:2px solid #fff6"><i style="position:absolute;left:${s - 4}px;top:${s - 4}px;width:8px;height:8px;border-radius:0;background:#7fe3ff"></i>${dots}</div>`;
   }
   void mat; void clamp;
   return mode;

@@ -138,7 +138,7 @@ export function forge3d(): Mode3D {
     const orders = plots.map((p, i) => `<div style="opacity:${p.state === 'done' ? 0.45 : 1}">${p.state === 'done' ? '✓' : (i + 1) + '.'} ${HATS[p.hat].name} + ${SCARVES[p.scarf].name}${p.state === 'built' ? ' <span style="color:#ffd36b">(built)</span>' : ''}</div>`).join('');
     return `<div style="position:absolute;left:18px;top:14px"><div style="font-weight:700;font-size:20px">Snowmen ${built}/${GOAL} · Score ${score}</div><div style="font-size:15px;margin-top:6px;opacity:.9">Carrying: ${held}</div><div style="font-size:15px;margin-top:8px;line-height:1.5">${orders}</div></div>
     ${rolling ? `<div style="position:absolute;left:50%;top:14px;transform:translateX(-50%);text-align:center;font-size:18px">Ball ${r.toFixed(2)} — ${want}${w.bar('', r, 3, r >= 1.4 ? '#7dff9a' : r >= 0.8 ? '#ffd36b' : '#9ecbff')}</div>` : ''}
-    <div style="position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font-size:20px;background:#0b1430bb;padding:8px 18px;border-radius:14px">${hint}</div><div style="position:absolute;right:110px;top:14px;font-size:14px;opacity:.7">Best ${b.score}</div>`;
+    <div style="position:absolute;left:50%;bottom:26px;transform:translateX(-50%);font-size:20px;background:#0b1430bb;padding:8px 18px;border-radius:0">${hint}</div><div style="position:absolute;right:110px;top:14px;font-size:14px;opacity:.7">Best ${b.score}</div>`;
   }
   return mode;
 }

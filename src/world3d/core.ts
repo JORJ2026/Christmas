@@ -114,7 +114,7 @@ export class World {
     this.toastEl = document.createElement('div'); this.toastEl.style.cssText = 'position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:26px;font-weight:700;opacity:0;transition:opacity .3s;text-align:center;text-shadow:0 2px 6px #000';
     this.overlay = document.createElement('div'); this.overlay.style.cssText = 'z-index:7;overflow:auto;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,32,.72);text-align:center;gap:10px;padding:20px';
     this.root.append(this.hud, this.toastEl, this.overlay);
-    const menu = document.createElement('button'); menu.textContent = this.touch ? '☰' : '☰ Menu'; menu.style.cssText = 'position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:6;padding:' + (this.touch ? '6px 12px' : '8px 14px') + ';font-size:' + (this.touch ? 18 : 15) + 'px;-webkit-tap-highlight-color:transparent;border-radius:10px;border:0;background:#2b3a78;color:#fff;cursor:pointer'; menu.onclick = (ev) => { ev.stopPropagation(); this.pause(); };
+    const menu = document.createElement('button'); menu.textContent = this.touch ? '☰' : '☰ Menu'; menu.style.cssText = 'position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:6;padding:' + (this.touch ? '6px 12px' : '8px 14px') + ';font-size:' + (this.touch ? 18 : 15) + 'px;-webkit-tap-highlight-color:transparent;border-radius:0;border:0;background:#2b3a78;color:#fff;cursor:pointer'; menu.onclick = (ev) => { ev.stopPropagation(); this.pause(); };
     this.root.appendChild(menu);
     this.buildSky(); this.build(); this.bindInput();
     this.resize(); window.addEventListener('resize', this.resize); window.addEventListener('orientationchange', this.resize); window.visualViewport?.addEventListener('resize', this.resize);
@@ -147,7 +147,7 @@ export class World {
     if (cursor) { this.bindGestures(); } else {
       let sid = -1, sx = 0, sy = 0, lid = -1, lx = 0, ly = 0;
       const stickEl = mk('position:absolute;left:0;bottom:0;width:42%;height:70%;z-index:2'), lookEl = mk('position:absolute;right:0;top:0;width:58%;height:100%;z-index:1');
-      const base = mk('position:absolute;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);display:none;pointer-events:none;z-index:3'), knob = mk('position:absolute;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.5);display:none;pointer-events:none;z-index:3');
+      const base = mk('position:absolute;width:110px;height:110px;margin:-55px;border-radius:0;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);display:none;pointer-events:none;z-index:3'), knob = mk('position:absolute;width:54px;height:54px;margin:-27px;border-radius:0;background:rgba(255,255,255,.5);display:none;pointer-events:none;z-index:3');
       r.append(lookEl, stickEl, base, knob);
       const rect = () => r.getBoundingClientRect();
       stickEl.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; const q = rect(); base.style.cssText += `;display:block;left:${sx - q.left}px;top:${sy - q.top}px`; knob.style.cssText += `;display:block;left:${sx - q.left}px;top:${sy - q.top}px`; ev.preventDefault(); }, { passive: false });
@@ -160,7 +160,7 @@ export class World {
     }
     const slots = [[24, 34, 82], [118, 26, 68], [24, 128, 68], [110, 112, 68]];
     (this.mode.touch ?? (cursor ? [] : [{ label: 'JUMP', code: 'Space' }, { label: 'FIRE', code: 'Mouse0' }, { label: 'ACT', code: 'KeyE' }])).forEach((bt, i) => {
-      const [rt, bm, sz] = slots[i]; const b = mk(`position:absolute;right:calc(${rt}px + env(safe-area-inset-right));bottom:calc(${bm}px + env(safe-area-inset-bottom));width:${sz}px;height:${sz}px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${i === 0 ? 15 : 12}px;z-index:4;-webkit-tap-highlight-color:transparent`); b.textContent = bt.label;
+      const [rt, bm, sz] = slots[i]; const b = mk(`position:absolute;right:calc(${rt}px + env(safe-area-inset-right));bottom:calc(${bm}px + env(safe-area-inset-bottom));width:${sz}px;height:${sz}px;border-radius:0;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${i === 0 ? 15 : 12}px;z-index:4;-webkit-tap-highlight-color:transparent`); b.textContent = bt.label;
       const on = (ev: Event) => { this.keys.add(bt.code); this.pressed.add(bt.code); if (bt.code === 'Mouse0') { this.mouse[0] = true; this.mouseClick[0] = true; } b.style.background = 'rgba(255,255,255,.45)'; ev.preventDefault(); ev.stopPropagation(); };
       const off = () => { this.keys.delete(bt.code); if (bt.code === 'Mouse0') this.mouse[0] = false; b.style.background = 'rgba(255,255,255,.2)'; };
       b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('touchcancel', off); r.appendChild(b);
@@ -189,7 +189,7 @@ export class World {
     const o = this.overlay; o.innerHTML = ''; o.style.display = 'flex'; this.running = false;
     const h = document.createElement('div'); h.style.cssText = `font-size:${this.touch ? 30 : 44}px;font-weight:800;text-shadow:0 0 24px #8cf`; h.textContent = title ?? (first ? this.mode.title + ' 3D' : 'Paused'); o.appendChild(h);
     const p = document.createElement('div'); p.style.cssText = `max-width:640px;line-height:1.45;font-size:${this.touch ? 13 : 17}px;color:#d6e6ff`; p.innerHTML = (lines ?? (first ? (this.touch && this.mode.mobileHelp ? this.mode.mobileHelp : this.mode.help) : ['Game paused.'])).join('<br>'); o.appendChild(p);
-    const mk = (label: string, fn: () => void, primary = false) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `padding:${this.touch ? '9px 20px' : '12px 26px'};font-size:${this.touch ? 16 : 20}px;-webkit-tap-highlight-color:transparent;font-weight:700;border-radius:14px;border:0;cursor:pointer;margin:4px;background:${primary ? '#d4382f' : '#2b3a78'};color:#fff`; b.onclick = (ev) => { ev.stopPropagation(); fn(); }; o.appendChild(b); return b; };
+    const mk = (label: string, fn: () => void, primary = false) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `padding:${this.touch ? '9px 20px' : '12px 26px'};font-size:${this.touch ? 16 : 20}px;-webkit-tap-highlight-color:transparent;font-weight:700;border-radius:0;border:0;cursor:pointer;margin:4px;background:${primary ? '#d4382f' : '#2b3a78'};color:#fff`; b.onclick = (ev) => { ev.stopPropagation(); fn(); }; o.appendChild(b); return b; };
     const list = btns ?? [{ label: first ? '▶ Play' : '▶ Resume', fn: () => this.resume() }, { label: `Graphics: ${this.gfx.label} ▸`, fn: () => { const i = GFX_LEVELS.indexOf(this.gl); this.e.settings.gfx = GFX_LEVELS[(i + 1) % GFX_LEVELS.length]; saveSettings(this.e.settings); this.restart?.(); } }, { label: 'Exit to menu', fn: () => this.exit() }];
     list.forEach((b, i) => mk(b.label, b.fn, i === 0)); this.e.audio.sfx('click');
   }
@@ -200,8 +200,8 @@ export class World {
   sfx(n: string, p = 1) { this.e.audio.sfx(n, p); }
   setHud(html: string) { if (html === this.lastHud) return; const t = performance.now(); if (this.touch && t - this.hudAt < 140) return; this.hudAt = t; this.hud.innerHTML = html; this.lastHud = html; }
   lastHud = '';
-  bar(label: string, v: number, max: number, color: string) { return `<div style="margin:3px 0"><span style="display:inline-block;width:64px">${label}</span><span style="display:inline-block;width:150px;height:12px;background:#0007;border-radius:6px;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:${clamp(v / max, 0, 1) * 100}%;background:${color}"></span></span></div>`; }
-  crosshair() { return '<div style="position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2px solid #fff9;border-radius:50%"></div>'; }
+  bar(label: string, v: number, max: number, color: string) { return `<div style="margin:3px 0"><span style="display:inline-block;width:64px">${label}</span><span style="display:inline-block;width:150px;height:12px;background:#0007;border-radius:0;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:${clamp(v / max, 0, 1) * 100}%;background:${color}"></span></span></div>`; }
+  crosshair() { return '<div style="position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2px solid #fff9;border-radius:0"></div>'; }
   exit() { this.dispose(); this.onExit(); }
   // ---------- world ----------
   height(x: number, z: number) {

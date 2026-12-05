@@ -12,6 +12,9 @@ export interface Scene {
   exit?(): void;
 }
 
+// House style: square corners everywhere. Every roundRect call in the 2D UI and games draws a plain rectangle.
+if (typeof CanvasRenderingContext2D !== 'undefined') CanvasRenderingContext2D.prototype.roundRect = function (this: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) { this.rect(x, y, w, h); };
+
 export class Engine {
   canvas: HTMLCanvasElement;
   g: CanvasRenderingContext2D;

@@ -112,7 +112,7 @@ export function express3d(): Mode3D {
     const n = caches.filter(Boolean).length;
     return `<div style="position:absolute;left:18px;top:14px;font-size:20px;font-weight:700">Caches ${n}/${COURSES}<div style="font-size:16px;font-weight:400;margin-top:4px">★ ${collected} gifts · ${fmt(t)}</div><div style="margin-top:10px;font-size:16px;font-weight:400;opacity:.95">${hint}</div></div>
     <div style="position:absolute;right:110px;top:14px;font-size:14px;opacity:.7">Best ${best().time ? fmt(best().time) : '—'}</div>
-    <div style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font-size:16px;opacity:.85;background:#0b1430aa;padding:6px 14px;border-radius:12px">${pl.onGround ? '' : pl.jumps < 2 ? 'Press Space again to double jump' : ''}</div>`;
+    <div style="position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font-size:16px;opacity:.85;background:#0b1430aa;padding:6px 14px;border-radius:0">${pl.onGround ? '' : pl.jumps < 2 ? 'Press Space again to double jump' : ''}</div>`;
   }
   void clamp;
   return mode;
