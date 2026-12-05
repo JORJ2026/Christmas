@@ -1,7 +1,7 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, dist, mulberry32, rr, ri, pick, ease, Rng } from '../engine/util';
 import { pal, sphere, drawHat, drawSnowman, rrect, sky, drawTree, village, stringLights } from '../engine/gfx';
-import { text, panel, bar, wrap, Ui, stars } from '../engine/ui';
+import { text, panel, bar, wrap, Ui, stars, hudStrip } from '../engine/ui';
 import { save } from '../engine/save';
 import type { Engine } from '../engine/engine';
 
@@ -282,7 +282,7 @@ class Level implements LevelRun {
     }
     e.fx.draw(g); e.snow.draw(g, 50);
     // top bar
-    g.fillStyle = 'rgba(8,16,44,.8)'; g.fillRect(0, 0, W, 62);
+    hudStrip(g, 0, 62);
     text(g, `${this.order.client} · Commission ${Math.min(this.idx + 1, this.commissions)}/${this.commissions}`, 20, 28, 22, '#fff', 'left', true);
     text(g, this.phase === 'parade' ? 'The Great Parade' : this.order.text, 20, 52, 15, pal.ice, 'left');
     text(g, `Weather: ${this.weather.name}`, W - 20, 28, 16, pal.gold, 'right');

@@ -1,7 +1,7 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, dist, mulberry32, rr, ri, pick, Rng, rand } from '../engine/util';
 import { pal, drawSnowman, drawTree, drawGift, drawStar, sky, rrect, blob, eyes, horn, wing, fangs } from '../engine/gfx';
-import { text, panel, bar, hearts } from '../engine/ui';
+import { text, panel, bar, hearts, hudStrip } from '../engine/ui';
 import type { Engine } from '../engine/engine';
 
 interface Perk { id: string; name: string; desc: string; tag: string; max: number }
@@ -301,7 +301,7 @@ class Run implements LevelRun {
     g.restore();
   }
   drawHud(g: CanvasRenderingContext2D, B: typeof BIOMES[number]) {
-    g.fillStyle = 'rgba(8,16,44,.7)'; g.fillRect(0, 0, W, 62); hearts(g, 18, 10, this.hp, this.maxHp);
+    hudStrip(g, 0, 62); hearts(g, 18, 10, this.hp, this.maxHp);
     if (this.shield > 0) text(g, '◌ shield', 18, 54, 13, pal.pink, 'left', true);
     text(g, B.name, W / 2, 26, 22, '#fff', 'center', true);
     const frac = this.boss ? 1 : clamp(this.bt / 155, 0, 1); bar(g, W / 2 - 160, 36, 320, 10, frac, B.accent);

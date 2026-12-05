@@ -1,7 +1,7 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, dist, mulberry32, rr, ri, rand, circleRect, Rect } from '../engine/util';
 import { pal, drawSnowman, drawTree, sky, rrect, SnowmanLook } from '../engine/gfx';
-import { text, hearts, bar, panel } from '../engine/ui';
+import { text, hearts, bar, panel, hudStrip } from '../engine/ui';
 import type { Engine } from '../engine/engine';
 
 interface Ammo { id: string; name: string; color: string; dmg: number; spd: number; cost: number; r: number; bounce?: number; aoe?: number; slow?: number; burn?: number; split?: number; homing?: boolean; pierce?: number; nova?: boolean; price: number }
@@ -445,7 +445,7 @@ class Level implements LevelRun {
     g.globalAlpha = 1;
   }
   drawHud(g: CanvasRenderingContext2D) {
-    g.fillStyle = 'rgba(8,16,44,.78)'; g.fillRect(0, 0, W, 62);
+    hudStrip(g, 0, 62);
     hearts(g, 22, 12, this.hp, this.maxHp);
     text(g, 'SNOW', 22, 54, 12, pal.ice, 'left', true); bar(g, 64, 46, 180, 9, this.snow / 100, pal.ice);
     this.unlocked.forEach((u, i) => { const x = 300 + i * 38; g.fillStyle = i === this.ammoSel ? pal.gold : 'rgba(255,255,255,.18)'; g.beginPath(); g.roundRect(x, 8, 34, 34, 8); g.fill(); g.fillStyle = u.color; g.beginPath(); g.arc(x + 17, 25, 9, 0, TAU); g.fill(); if (i < 9) text(g, String(i + 1), x + 17, 55, 11, '#fff', 'center'); });

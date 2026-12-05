@@ -4,6 +4,7 @@ import { AudioEngine, THEMES } from './audio';
 import { FX, SnowField } from './fx';
 import { Settings, loadSettings, saveSettings } from './save';
 import { setColorblind, vignette } from './gfx';
+import { pill, panel } from './ui';
 
 export interface Scene {
   enter?(): void;
@@ -137,11 +138,11 @@ export class Engine {
     const i = this.input;
     if (i.keyBuf.has('KeyR') && this.onRestart) { this.paused = false; this.onRestart(); return; }
     if (i.mclick) {
-      const bx = W / 2 - 120;
-      if (i.mx > bx && i.mx < bx + 240) {
-        if (i.my > 300 && i.my < 350) { this.paused = false; this.audio.sfx('click'); }
-        else if (i.my > 360 && i.my < 410 && this.onRestart) { this.paused = false; this.onRestart(); }
-        else if (i.my > 420 && i.my < 470) { this.paused = false; this.onQuitGame?.(); }
+      const bx = W / 2 - 160;
+      if (i.mx > bx && i.mx < bx + 320) {
+        if (i.my > 228 && i.my < 280) { this.paused = false; this.audio.sfx('click'); }
+        else if (i.my > 292 && i.my < 344 && this.onRestart) { this.paused = false; this.onRestart(); }
+        else if (i.my > 356 && i.my < 408) { this.paused = false; this.onQuitGame?.(); }
       }
     }
   }
@@ -154,22 +155,22 @@ export class Engine {
     if (this.settings.quality === 'high' && !this.paused && ((this.scene as any)?.bloomAmt ?? 0.4) > 0.1) this.bloom(g);
     if (this.settings.quality === 'high') vignette(g, 0.4);
     if (this.paused) {
-      g.fillStyle = 'rgba(5,10,30,.72)'; g.fillRect(0, 0, W, H);
-      g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 52px system-ui'; g.fillText('Paused', W / 2, 250);
-      const btn = (y: number, label: string) => {
-        const hov = this.input.mx > W / 2 - 120 && this.input.mx < W / 2 + 120 && this.input.my > y && this.input.my < y + 50;
-        g.fillStyle = hov ? '#3b5bb5' : '#22397a'; g.fillRect(W / 2 - 120, y, 240, 50);
-        g.fillStyle = '#fff'; g.font = '22px system-ui'; g.fillText(label, W / 2, y + 33);
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, W, H);
+      panel(g, W / 2 - 190, 150, 380, 410, 0.92); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 28px system-ui, -apple-system, sans-serif'; g.fillText('Paused', W / 2, 200);
+      const btn = (y: number, label: string, kind = 0) => {
+        const hov = this.input.mx > W / 2 - 160 && this.input.mx < W / 2 + 160 && this.input.my > y && this.input.my < y + 52; if (hov) this.hoverNow = true;
+        g.fillStyle = kind === 0 ? (hov ? '#3395ff' : '#0a84ff') : hov ? 'rgba(160,160,170,.5)' : 'rgba(118,118,128,.36)'; g.fillRect(W / 2 - 160, y, 320, 52); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1; g.strokeRect(W / 2 - 159.5, y + 0.5, 319, 51);
+        g.fillStyle = '#fff'; g.font = '600 19px system-ui, -apple-system, sans-serif'; g.fillText(label, W / 2, y + 33);
       };
-      btn(300, 'Resume'); btn(360, 'Restart level (R)'); btn(420, 'Quit to menu');
+      btn(228, 'Resume'); btn(292, 'Restart level (R)', 1); btn(356, 'Quit to menu', 1);
       const info = (this.scene as any)?.pauseInfo?.() as string[] | undefined;
-      info?.forEach((l, k) => { g.fillStyle = '#a8d8ff'; g.font = '16px system-ui'; g.fillText(l, W / 2, 510 + k * 24); });
+      info?.forEach((l, k) => { g.fillStyle = 'rgba(235,235,245,.6)'; g.font = '15px system-ui'; g.fillText(l, W / 2, 438 + k * 22); });
       g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '14px system-ui'; g.fillText('M: mute · F: fullscreen · F3: fps · Esc/P: resume', W / 2, H - 24);
     }
     this.canvas.style.cursor = this.hoverNow ? 'pointer' : 'default';
     if (this.muted) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '16px system-ui'; g.textAlign = 'right'; g.fillText('🔇 muted', W - 12, H - 10); }
-    if (this.showFps) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(6, H - 28, 150, 22); g.fillStyle = '#9f9'; g.font = '13px monospace'; g.textAlign = 'left'; g.fillText(`${Math.round(this.fps)} fps · ${this.frameMs.toFixed(1)} ms`, 12, H - 12); }
-    if (this.toastT > 0) { g.globalAlpha = Math.min(1, this.toastT); g.fillStyle = 'rgba(8,16,44,.9)'; g.fillRect(W / 2 - 220, H - 80, 440, 40); g.fillStyle = '#fff'; g.font = '18px system-ui'; g.textAlign = 'center'; g.fillText(this.toast, W / 2, H - 53); g.globalAlpha = 1; }
+    if (this.showFps) { pill(g, 6, H - 30, 170, 24); g.fillStyle = '#30d158'; g.font = '13px ui-monospace, monospace'; g.textAlign = 'left'; g.fillText(`${Math.round(this.fps)} fps · ${this.frameMs.toFixed(1)} ms`, 12, H - 12); }
+    if (this.toastT > 0) { g.globalAlpha = Math.min(1, this.toastT); g.font = '600 17px system-ui, -apple-system, sans-serif'; const tw = Math.max(240, g.measureText(this.toast).width + 48); pill(g, W / 2 - tw / 2, H - 82, tw, 42); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(this.toast, W / 2, H - 55); g.globalAlpha = 1; }
     if (this.errStreak > 30) { g.fillStyle = 'rgba(40,0,10,.92)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = 'bold 32px system-ui'; g.textAlign = 'center'; g.fillText('Something went wrong in this scene.', W / 2, H / 2 - 10); g.font = '20px system-ui'; g.fillText('Reload the page to continue. Your progress is saved.', W / 2, H / 2 + 30); }
   }
 }

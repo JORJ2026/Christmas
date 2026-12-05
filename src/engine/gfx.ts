@@ -17,7 +17,7 @@ export function setColorblind(on: boolean) {
 // ---------------------------------------------------------------------------------------------
 const spriteCache = new Map<string, HTMLCanvasElement>();
 function hash(n: number) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
-function shade(hex: string, k: number) {
+export function shade(hex: string, k: number) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return hex; const v = parseInt(m[1], 16); const f = (c: number) => Math.max(0, Math.min(255, Math.round(k >= 0 ? c + (255 - c) * k : c * (1 + k))));
   return `rgb(${f(v >> 16)},${f((v >> 8) & 255)},${f(v & 255)})`;
 }

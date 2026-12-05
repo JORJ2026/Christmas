@@ -44,6 +44,16 @@ export function group(g: CanvasRenderingContext2D, x: number, y: number, w: numb
   g.fillStyle = ios.sep; for (let i = 1; i < rows; i++) g.fillRect(x + 16, y + i * rowH, w - 16, 1);
 }
 
+/** Frosted status strip used for every in-game HUD bar (top=true draws a hairline under it, otherwise above). */
+export function hudStrip(g: CanvasRenderingContext2D, y: number, h: number, top = true) {
+  g.fillStyle = 'rgba(24,26,40,.82)'; g.fillRect(0, y, W, h); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, y, W, h);
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, top ? y + h - 1 : y, W, 1);
+}
+/** Small glass pill for toasts and counters. */
+export function pill(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  g.save(); g.shadowColor = 'rgba(0,0,10,.45)'; g.shadowBlur = 16; g.shadowOffsetY = 4; g.fillStyle = 'rgba(32,34,48,.9)'; g.fillRect(x, y, w, h); g.restore(); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
 export function sectionHeader(g: CanvasRenderingContext2D, x: number, y: number, s: string) { text(g, s.toUpperCase(), x + 16, y, 12, ios.label2, 'left', true); }
 
 export function bar(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, v: number, color: string, bg = 'rgba(0,0,0,.45)') {
@@ -53,9 +63,10 @@ export function bar(g: CanvasRenderingContext2D, x: number, y: number, w: number
 
 export function hearts(g: CanvasRenderingContext2D, x: number, y: number, n: number, max: number) {
   for (let i = 0; i < max; i++) {
-    const hx = x + i * 30; g.fillStyle = i < n ? pal.bad : 'rgba(255,255,255,.2)';
-    g.beginPath(); g.moveTo(hx, y + 6); g.bezierCurveTo(hx - 12, y - 6, hx - 14, y + 12, hx, y + 20);
-    g.bezierCurveTo(hx + 14, y + 12, hx + 12, y - 6, hx, y + 6); g.fill();
+    const hx = x + i * 30, on = i < n; const path = () => { g.beginPath(); g.moveTo(hx, y + 6); g.bezierCurveTo(hx - 12, y - 6, hx - 14, y + 12, hx, y + 20); g.bezierCurveTo(hx + 14, y + 12, hx + 12, y - 6, hx, y + 6); g.closePath(); };
+    path(); if (on) { const gr = g.createLinearGradient(hx - 12, y - 4, hx + 10, y + 20); gr.addColorStop(0, '#ff8a9c'); gr.addColorStop(0.5, pal.bad); gr.addColorStop(1, '#8a1a2c'); g.fillStyle = gr; } else g.fillStyle = 'rgba(255,255,255,.14)';
+    g.fill(); g.strokeStyle = on ? 'rgba(60,0,16,.8)' : 'rgba(255,255,255,.25)'; g.lineWidth = 1.4; g.stroke();
+    if (on) { g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(hx - 6, y + 4, 3, 1.8, -0.6, 0, TAU); g.fill(); }
   }
 }
 

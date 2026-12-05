@@ -2,7 +2,7 @@ import { Engine, Scene } from './engine/engine';
 import { GameShell, GameDef, loadProfile } from './engine/shell';
 import { W, H, fmtTime } from './engine/util';
 import { pal, sky, drawSnowman, drawTree, village, stringLights } from './engine/gfx';
-import { Ui, text, panel, stars, wrap, ios, navBar, group, sectionHeader } from './engine/ui';
+import { Ui, text, panel, stars, wrap, ios, navBar, group, sectionHeader, pill } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
 import { saveSettings, save } from './engine/save';
 import { isMobile, isIOS, isStandalone, isCoarse } from './engine/device';
@@ -47,7 +47,7 @@ class Hub implements Scene {
     if (!this.prevBox) {
       const box = document.createElement('div'), img = document.createElement('img'), lab = document.createElement('div');
       box.style.cssText = 'position:fixed;z-index:4;pointer-events:none;overflow:hidden;background:#0b1430;display:none'; img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; img.alt = '';
-      lab.style.cssText = 'position:absolute;left:0;bottom:0;padding:5px 10px;font:700 13px system-ui;color:#fff;background:rgba(11,20,48,.85);letter-spacing:.04em';
+      lab.style.cssText = 'position:absolute;left:0;bottom:0;padding:6px 12px;font:600 13px -apple-system,system-ui,sans-serif;color:#fff;background:rgba(32,34,48,.9);border-top:1px solid rgba(255,255,255,.2);border-right:1px solid rgba(255,255,255,.2)';
       img.onerror = () => { box.style.display = 'none'; }; box.append(img, lab); document.body.appendChild(box); this.prevBox = box; this.prevImg = img; this.prevLabel = lab;
     }
     const mode3d = h.onBtn ? !h.d3 : h.d3, key = `${h.id}-${mode3d ? '3d' : '2d'}`, r = this.e.canvas.getBoundingClientRect(), k = r.width / W, box = this.prevBox!;
@@ -82,6 +82,7 @@ class Hub implements Scene {
         (s as any)[b.id] = Math.round(Math.max(0, Math.min(1, (e.input.mx - b.x) / b.w)) * 20) / 20; e.applySettings();
       }
     }
+    if (this.page === 'settings' && e.input.pressed('pause')) this.page = 'main';
     if (!id) return;
     if (this.page === 'main') {
       if (id === 'settings') this.page = 'settings';
@@ -120,7 +121,7 @@ class Hub implements Scene {
       g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(W - 78.5, 9.5, 30, 14); g.fillStyle = ios.green; g.fillRect(W - 76, 12, 22, 9); g.fillStyle = '#fff'; g.fillRect(W - 47, 13, 3, 7); }
     if (this.page !== 'settings') { g.save(); g.shadowColor = 'rgba(160,210,255,.7)'; g.shadowBlur = 24; text(g, 'Frostbound', 40, 98, 48, '#fff', 'left', true); g.restore(); }
     let totalStars = 0; for (const gm of GAMES) totalStars += loadProfile(gm.id, META[gm.id].levels).stars.reduce((a, b) => a + b, 0);
-    text(g, `Five Christmas games starring a very determined snowman  ·  ★ ${totalStars} collected`, 42, 130, 18, ios.label2, 'left');
+    text(g, 'Five Christmas games starring a very determined snowman', 42, 130, 18, ios.label2, 'left'); pill(g, W - 190, 118, 150, 30); text(g, `★ ${totalStars} collected`, W - 115, 139, 15, pal.gold, 'center', true);
     for (let i = 0; i < 7; i++) { const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + i * 1.7); g.globalAlpha = tw; g.fillStyle = pal.gold; g.beginPath(); g.arc(W / 2 - 300 + i * 100 + Math.sin(i) * 20, 40 + Math.cos(i * 2) * 14, 2 + tw * 2, 0, 6.3); g.fill(); } g.globalAlpha = 1;
     if (this.page !== 'main') this.hidePreview();
     if (this.page === 'settings') return this.drawSettings(g);
@@ -143,7 +144,7 @@ class Hub implements Scene {
       g.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 14; k++) g.fillRect(ix + ((k * 53) % isz), iy + ((k * 37 + this.t * 8 * (1 + (k % 3))) % isz), 2, 2);
       const looks = [{ hat: 'top' as const, scarf: pal.bad }, { hat: 'santa' as const, scarf: pal.teal }, { hat: 'beanie' as const, scarf: pal.gold }, { hat: 'crown' as const, scarf: pal.pink }, { hat: 'wizard' as const, scarf: pal.ice }];
       if (!pv) drawSnowman(g, ix + isz / 2, iy + isz - 6, 1.02, { ...looks[i], hatColor: pal.ink, tilt: Math.sin(this.t * 2 + i) * 0.05, mood: 'grin' });
-      g.restore(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.strokeRect(ix + 0.5, iy + 0.5, isz - 1, isz - 1);
+      g.restore(); g.strokeStyle = hov ? ios.blue : 'rgba(255,255,255,.35)'; g.lineWidth = hov ? 2 : 1; g.strokeRect(ix + 0.5, iy + 0.5, isz - 1, isz - 1);
       const p = loadProfile(id, m.levels), done = p.stars.filter((s) => s > 0).length;
       if (!pv) {
         text(g, m.title, x + 150, y + 44, 24, '#fff', 'left', true);
@@ -160,7 +161,7 @@ class Hub implements Scene {
     });
     this.updatePreview();
     this.ui.button(g, e, 'settings', W - 190, 62, 150, 44, 'Settings', { color: '#3a3f7a', size: 18 });
-    text(g, `Original art, music & code · no external assets · M mute · F fullscreen · v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`, W / 2, H - 14, 14, 'rgba(255,255,255,.6)', 'center');
+    pill(g, W / 2 - 330, H - 40, 660, 26); text(g, `Original art, music & code · M mute · F fullscreen · v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`, W / 2, H - 22, 13, ios.label2, 'center');
     if (this.page === 'loading') { panel(g, W / 2 - 150, H / 2 - 40, 300, 80); text(g, this.msg, W / 2, H / 2 + 8, 26, '#fff', 'center', true); }
   }
   drawSettings(g: CanvasRenderingContext2D) {

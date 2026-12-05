@@ -1,7 +1,7 @@
 import { W, H, fmtTime, clamp } from './util';
 import { Scene, Engine } from './engine';
 import { pal, sky, drawSnowman, drawTree, rrect, village, stringLights } from './gfx';
-import { Ui, text, wrap, panel, stars, center, navBar } from './ui';
+import { Ui, text, wrap, panel, stars, center, navBar, pill, group } from './ui';
 import { save } from './save';
 
 export interface ShopItem { id: string; name: string; desc: string; cost: number; max?: number }
@@ -176,7 +176,7 @@ export class GameShell implements Scene {
       case 'story': {
         panel(g, 160, 180, W - 320, 300);
         wrap(g, (this.slides[this.slide] ?? '').slice(0, Math.floor(this.typeT * 55)), 210, 260, W - 420, 38, 28, '#fff');
-        text(g, `${this.slide + 1} / ${this.slides.length}`, W - 200, 450, 16, pal.ice, 'right');
+        for (let k = 0; k < this.slides.length; k++) { g.fillStyle = k === this.slide ? '#fff' : 'rgba(255,255,255,.3)'; g.fillRect(W / 2 - this.slides.length * 7 + k * 14, 450, 8, 8); }
         ui.button(g, e, 'next', W / 2 - 100, 520, 200, 56, this.slide + 1 >= this.slides.length ? 'Begin' : 'Next');
         drawSnowman(g, 110, 470, 1.6, { hat: 'top', hatColor: pal.ink, scarf: pal.bad, mood: 'smile', eyeDir: 1 });
         break;
@@ -196,7 +196,7 @@ export class GameShell implements Scene {
           if (open && bh2 >= 70) stars(g, x + bw / 2 - 22, y + bh2 - 14, p.stars[i], 3, 6);
           else if (open) stars(g, x + bw / 2 - 22, y + bh2 - 8, p.stars[i], 3, 4);
         }
-        if (this.hoverLevel >= 0 && e.input.mx > 0) { const i = this.hoverLevel, nm = d.levelName(i) + (p.bests?.[String(i)] ? ` · best ${fmtTime(p.bests[String(i)])}` : ''); g.font = '16px system-ui'; const tw = g.measureText(nm).width + 24; const tx = clamp(e.input.mx + 14, 8, W - tw - 8), ty = clamp(e.input.my + 20, 8, H - 40); g.fillStyle = 'rgba(8,16,44,.95)'; g.fillRect(tx, ty, tw, 30); text(g, nm, tx + 12, ty + 21, 16, '#fff'); this.hoverLevel = -1; }
+        if (this.hoverLevel >= 0 && e.input.mx > 0) { const i = this.hoverLevel, nm = d.levelName(i) + (p.bests?.[String(i)] ? ` · best ${fmtTime(p.bests[String(i)])}` : ''); g.font = '16px system-ui'; const tw = g.measureText(nm).width + 24; const tx = clamp(e.input.mx + 14, 8, W - tw - 8), ty = clamp(e.input.my + 20, 8, H - 40); pill(g, tx, ty, tw, 30); text(g, nm, tx + 12, ty + 21, 16, '#fff'); this.hoverLevel = -1; }
         const by = 600;
         if (d.shop) ui.button(g, e, 'shop', 270, by, 180, 56, 'Shop', { sub: `${p.coins} coins` });
         if (p.finished) ui.button(g, e, 'credits', 480, by, 180, 56, 'Credits', { color: '#3a3f7a' });
@@ -220,8 +220,8 @@ export class GameShell implements Scene {
         if (this.won && this.improved) text(g, 'New best stars!', W / 2, 232, 18, pal.gold, 'center', true);
         text(g, this.won ? 'Level complete!' : 'Try again!', W / 2, 200, 46, this.won ? pal.good : pal.bad, 'center', true);
         if (this.won) stars(g, W / 2 - 62, 250, Math.floor(this.lastStars * t + 0.001), 3, 22);
-        this.lastSummary.forEach((s, i) => text(g, s, W / 2, 320 + i * 30, 20, '#e8f1ff', 'center'));
-        text(g, `+${this.lastCoins} coins   (total ${p.coins})`, W / 2, 330 + this.lastSummary.length * 30, 22, pal.gold, 'center', true);
+        group(g, 340, 296, W - 680, this.lastSummary.length, 30); this.lastSummary.forEach((s, i) => text(g, s, W / 2, 317 + i * 30, 17, '#e8f1ff', 'center'));
+        text(g, `+${this.lastCoins} coins   (total ${p.coins})`, W / 2, 322 + this.lastSummary.length * 30 + 14, 20, pal.gold, 'center', true);
         text(g, 'R: retry' + (this.won ? ' · Enter: next' : ''), W / 2, 570, 14, pal.ice, 'center');
         const bx = 320, by = 500;
         if (this.won) ui.button(g, e, 'next', bx, by, 180, 56, 'Next');

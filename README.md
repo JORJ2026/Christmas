@@ -73,3 +73,9 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 - All 2D and 3D menus now use an iOS look with square corners: frosted-glass sheets, hairline separators, filled and tinted buttons, switches, grouped Settings lists with chevron rows, navigation bars with a back button, an iOS-style hub with a status bar and app-icon tiles.
 - 3D pause/start sheet, HUD pills, toasts, touch buttons and the tower bar are glass panels.
 - Sprites were redrawn at much higher detail: cached 2x snow spheres with grain and rim light, snowmen with pebble eyes, brows, ridged carrots, coal smiles, knit scarves and mittenless twig arms, detailed hats, trees with ornaments and a star, gifts with bows, faceted stars, candy canes, and a shared creature kit (shaded bodies, horns, wings, fangs, eyes) used by every enemy and boss.
+
+## v1.9
+
+- Redrawn tower art (all 8 towers with metal shading, bells, beacon glow, barracks windows), tile art (strata, stones, ice facets and icicles, spikes, spring pad, riveted blocks, conveyor belts), chimneys, workshop, toy-soldier guards and shaded projectiles.
+- Glass HUD strips in every game, shaded hearts, glossy bars with hairlines, glass toasts and FPS pill, an iOS-style pause sheet, Esc closes Settings, page dots on story slides, grouped result stats, glass tooltips.
+- 3D: sheet and fade-in animations, button press feedback, haptic ticks on supported phones, tabular numbers in the HUD.
