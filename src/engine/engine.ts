@@ -140,9 +140,9 @@ export class Engine {
     if (i.mclick) {
       const bx = W / 2 - 160;
       if (i.mx > bx && i.mx < bx + 320) {
-        if (i.my > 228 && i.my < 280) { this.paused = false; this.audio.sfx('click'); }
-        else if (i.my > 292 && i.my < 344 && this.onRestart) { this.paused = false; this.onRestart(); }
-        else if (i.my > 356 && i.my < 408) { this.paused = false; this.onQuitGame?.(); }
+        if (i.my > 178 && i.my < 230) { this.paused = false; this.audio.sfx('click'); }
+        else if (i.my > 242 && i.my < 294 && this.onRestart) { this.paused = false; this.onRestart(); }
+        else if (i.my > 306 && i.my < 358) { this.paused = false; this.onQuitGame?.(); }
       }
     }
   }
@@ -156,16 +156,16 @@ export class Engine {
     if (this.settings.quality === 'high') vignette(g, 0.4);
     if (this.paused) {
       g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(0, 0, W, H);
-      panel(g, W / 2 - 190, 150, 380, 410, 0.92); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 28px system-ui, -apple-system, sans-serif'; g.fillText('Paused', W / 2, 200);
+      panel(g, W / 2 - 230, 100, 460, 560, 0.92); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = '700 28px system-ui, -apple-system, sans-serif'; g.fillText('Paused', W / 2, 150);
       const btn = (y: number, label: string, kind = 0) => {
         const hov = this.input.mx > W / 2 - 160 && this.input.mx < W / 2 + 160 && this.input.my > y && this.input.my < y + 52; if (hov) this.hoverNow = true;
         g.fillStyle = kind === 0 ? (hov ? '#3395ff' : '#0a84ff') : hov ? 'rgba(160,160,170,.5)' : 'rgba(118,118,128,.36)'; g.fillRect(W / 2 - 160, y, 320, 52); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 1; g.strokeRect(W / 2 - 159.5, y + 0.5, 319, 51);
         g.fillStyle = '#fff'; g.font = '600 19px system-ui, -apple-system, sans-serif'; g.fillText(label, W / 2, y + 33);
       };
-      btn(228, 'Resume'); btn(292, 'Restart level (R)', 1); btn(356, 'Quit to menu', 1);
+      btn(178, 'Resume'); btn(242, 'Restart level (R)', 1); btn(306, 'Quit to menu', 1);
       const info = (this.scene as any)?.pauseInfo?.() as string[] | undefined;
-      info?.forEach((l, k) => { g.fillStyle = 'rgba(235,235,245,.6)'; g.font = '15px system-ui'; g.fillText(l, W / 2, 438 + k * 22); });
-      g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '14px system-ui'; g.fillText('M: mute · F: fullscreen · F3: fps · Esc/P: resume', W / 2, H - 24);
+      info?.forEach((l, k) => { g.fillStyle = 'rgba(235,235,245,.6)'; g.font = '15px system-ui'; g.fillText(l.length > 62 ? l.slice(0, 60) + '…' : l, W / 2, 396 + k * 24); });
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '14px system-ui'; g.fillText('M: mute · F: fullscreen · F3: fps · Esc/P: resume', W / 2, 640);
     }
     this.canvas.style.cursor = this.hoverNow ? 'pointer' : 'default';
     if (this.muted) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '16px system-ui'; g.textAlign = 'right'; g.fillText('🔇 muted', W - 12, H - 10); }

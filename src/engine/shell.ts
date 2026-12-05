@@ -21,6 +21,7 @@ export interface GameDef {
   id: string; title: string; tagline: string; color: string; theme: string;
   story: string[]; ending: string[]; controls: string[];
   campaignLevels: number; bonusLevels?: number;
+  goal?(i: number): string;
   levelName(i: number): string; levelIntro(i: number): string; levelMinutes(i: number): number;
   shop?: ShopItem[];
   createLevel(c: LevelCtx): LevelRun;
@@ -53,7 +54,7 @@ export class GameShell implements Scene {
     this.profile = loadProfile(def.id, this.totalLevels);
   }
   enter() { this.e.music(this.def.theme, 0.25); this.e.onQuitGame = () => this.endRun(); this.e.onRestart = () => { if (this.mode === 'play') { this.run?.dispose?.(); this.startLevel(this.level); } }; }
-  pauseInfo() { return [`${this.def.title} · ${this.def.levelName(this.level)}`, `Time in level ${fmtTime(this.runTime)}`, ...(this.run?.pauseLines?.() ?? []), ...this.def.controls.slice(0, 2)]; }
+  pauseInfo() { const d = this.def; return [`${d.title} · ${d.levelName(this.level)} · ${fmtTime(this.runTime)}`, ...(this.run?.pauseLines?.() ?? []), `Goal: ${d.goal?.(this.level) ?? d.tagline}`, 'How to play:', ...d.controls.filter((c) => !c.startsWith('Esc'))]; }
   exit() { this.run?.dispose?.(); this.run = null; }
   persist() { save.set(`game:${this.def.id}`, this.profile); }
   diff(): 0 | 1 | 2 { return ({ easy: 0, normal: 1, hard: 2 } as const)[this.e.settings.difficulty]; }
@@ -153,6 +154,7 @@ export class GameShell implements Scene {
     const e = this.e, d = this.def, p = this.profile;
     if (this.mode === 'play' && this.run) {
       this.run.draw(g);
+      const gl = d.goal?.(this.level); if (gl && this.run.state === 'playing' && !e.paused) { g.font = '600 14px system-ui, -apple-system, sans-serif'; const gw = Math.min(520, g.measureText(gl).width + 40), gx = W - gw - 12, gy = 70; pill(g, gx, gy, gw, 30); g.fillStyle = pal.gold; g.fillRect(gx, gy, 3, 30); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(gl.length > 68 ? gl.slice(0, 66) + '…' : gl, gx + 14, gy + 20); }
       if (e.fade > 0) { g.fillStyle = `rgba(5,10,30,${e.fade})`; g.fillRect(0, 0, W, H); e.fade = Math.max(0, e.fade - 0.04); }
       return;
     }
@@ -209,7 +211,8 @@ export class GameShell implements Scene {
         text(g, `${this.level < d.campaignLevels ? `Level ${this.level + 1}` : 'Bonus'}`, W / 2, 220, 22, pal.gold, 'center', true);
         text(g, d.levelName(this.level), W / 2, 272, 44, '#fff', 'center', true);
         wrap(g, d.levelIntro(this.level), 260, 330, W - 520, 32, 22, '#e8f1ff');
-        text(g, `Estimated ${Math.round(d.levelMinutes(this.level))} min`, W / 2, 500, 16, pal.ice, 'center');
+        if (d.goal) { g.fillStyle = 'rgba(255,211,107,.12)'; g.fillRect(260, 420, W - 520, 34); g.fillStyle = pal.gold; g.fillRect(260, 420, 3, 34); text(g, `Goal: ${d.goal(this.level)}`, 276, 442, 15, '#fff', 'left', true); }
+        text(g, `Controls: ${d.controls.filter((c) => !c.startsWith('Esc')).slice(0, 3).join('  ·  ')}`, W / 2, 482, 13, pal.ice, 'center'); text(g, `Estimated ${Math.round(d.levelMinutes(this.level))} min`, W / 2, 506, 14, pal.ice, 'center');
         ui.button(g, e, 'go', W / 2 - 110, 560, 220, 60, 'Start!', { sub: 'Enter / Space' });
         ui.button(g, e, 'back', 60, 600, 160, 50, 'Back', { color: '#3a3f7a' });
         break;

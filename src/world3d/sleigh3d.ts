@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Mode3D, World, makeSnowman, mat, rnd, clamp, TAU, dotTexture, hash2 } from './core';
 import { save } from '../engine/save';
 import { Cast } from './cast';
+import { Guide } from './guide';
 
 interface House { x: number; z: number; ty: number; m: THREE.Group }
 interface Wraith { g: THREE.Group; hp: number; cd: number; ph: number; sp: number }
@@ -15,14 +16,22 @@ export function sleigh3d(): Mode3D {
   let yaw = 0, pitch = 0, roll = 0, speed = 30, hp = 6, delivered = 0, timeLeft = 540, score = 0, over = false, fireCd = 0, inv = 0, spawnT = 4, kills = 0, scrape = 0, kt = 0;
   const best = () => save.get<{ delivered: number; score: number }>('w3:sleigh', { delivered: 0, score: 0 });
   const boltG = new THREE.SphereGeometry(0.7, 8, 6);
-  let cast!: Cast; const zeroV = new THREE.Vector3();
+  let cast!: Cast, guide!: Guide; const zeroV = new THREE.Vector3();
   const mode: Mode3D = {
     id: 'sleigh', title: 'Midnight Sleigh',
     opts: { size: 1700, seg: 220, amp: 70, flat: 90, trees: 1500, villages: 0, treeClear: 60, fog: 0.0026 },
     help: ['Fly the sleigh anywhere in a huge snowy night. Deliver presents down glowing chimneys before dawn.', 'Mouse steer (or WASD / arrows) · Shift boost · S brake · Click fire star bolts · Space drop a gift', `Deliver ${GOAL} gifts. Storm wraiths hunt you, so shoot them down.`, 'Fly low over a lit beam and press Space. Do not scrape the ground!'],
     mobileHelp: ['Left thumb: steer and pitch · Right side: drag to steer too', 'FIRE shoots star bolts (hold) · GIFT drops a present · BOOST speeds up', 'Fly low over a golden beam, then tap GIFT. Do not scrape the ground!', `Deliver ${GOAL} gifts before dawn.`],
     touch: [{ label: 'FIRE', code: 'Mouse0' }, { label: 'GIFT', code: 'Space' }, { label: 'BOOST', code: 'ShiftLeft' }],
-    init(world) { w = world; w.dbg.pos = () => pos; cast = new Cast(w); ['moonwhisker','glimmer','jingle','bolt','tumble'].forEach((id, i) => { const a = i * 1.26 + 0.3, d = 220 + i * 70; const x = Math.cos(a) * d, z = Math.sin(a) * d; cast.place(id, x, z, { fly: 60 + (i % 2) * 20 }); }); build(); reset(); w.e.music('sleigh', 0.5); },
+    init(world) { w = world; w.dbg.pos = () => pos; cast = new Cast(w);
+      { let y0 = NaN; const houseT = () => { let b: House | null = null, bd = 1e9; for (const t of targets) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < bd) { bd = d; b = t; } } return b ? new THREE.Vector3(b.x, b.ty, b.z) : null; };
+        guide = new Guide(w, 'sleigh', [
+          { text: 'Steer the sleigh: move the mouse or use WASD', touchText: 'Drag to steer the sleigh', done: () => { if (Number.isNaN(y0)) y0 = yaw; return Math.abs(yaw - y0) > 0.35; } },
+          { text: 'Hold Shift to boost, S to brake', touchText: 'Tap BOOST to speed up', done: () => w.keys.has('ShiftLeft') || w.keys.has('KeyS') || w.touchBtn.size > 0 },
+          { text: 'Fly toward the glowing chimney, low and slow', done: () => { const t = houseT(); return !!t && Math.hypot(t.x - pos.x, t.z - pos.z) < 60; }, target: houseT },
+          { text: 'Press Space to drop the gift down the chimney', touchText: 'Tap GIFT over the chimney', done: () => delivered > 0, target: houseT },
+        ], { beam: false });
+        guide.objective = () => ({ text: `Deliver gifts: ${delivered}/${GOAL}. Shoot storm wraiths that chase you. Watch the clock`, target: houseT() }); } ['moonwhisker','glimmer','jingle','bolt','tumble'].forEach((id, i) => { const a = i * 1.26 + 0.3, d = 220 + i * 70; const x = Math.cos(a) * d, z = Math.sin(a) * d; cast.place(id, x, z, { fly: 60 + (i % 2) * 20 }); }); build(); reset(); w.e.music('sleigh', 0.5); },
     update(dt) { tick(dt); },
   };
   function house(x: number, z: number) {
@@ -89,7 +98,7 @@ export function sleigh3d(): Mode3D {
       if (tg && td < 55 && pos.y - tg.ty < 90) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mat(0xd22b3a, 0x401018)); m.position.copy(pos).setY(pos.y - 2); w.scene.add(m); gifts.push({ m, target: tg, v: fwd.clone().multiplyScalar(speed * 0.4) }); w.sfx('throw'); } else { w.toast(tg ? 'Get closer to the beam, fly low' : 'No target', 900); w.sfx('error'); }
     }
     for (const g of gifts.slice()) { const tp = tmp.set(g.target.x, g.target.ty, g.target.z); g.v.addScaledVector(tp.clone().sub(g.m.position).normalize(), 70 * dt); g.v.y -= 9 * dt; g.v.clampLength(0, 55); g.m.position.addScaledVector(g.v, dt); g.m.rotation.x += dt * 5; g.m.rotation.z += dt * 3;
-      if (g.m.position.distanceTo(tp) < 3.2) { w.scene.remove(g.m); gifts.splice(gifts.indexOf(g), 1); g.target.m.userData.done = true; delivered++; score += 200; timeLeft = Math.min(600, timeLeft + 20); w.burst(tp.clone(), 0xffd36b, 60, 14, 12); w.burst(tp.clone(), 0xff5a5a, 30, 10, 12); w.sfx('win'); w.toast(`Delivered! ${delivered}/${GOAL}  +20s`, 1800); pickTargets(); if (delivered >= GOAL) return finish(true); } }
+      if (g.m.position.distanceTo(tp) < 3.2) { w.scene.remove(g.m); gifts.splice(gifts.indexOf(g), 1); g.target.m.userData.done = true; delivered++; score += 200; w.popText(tp.clone().setY(tp.y + 4), 'Delivered! +200', '#7dff9a', 1.8); timeLeft = Math.min(600, timeLeft + 20); w.burst(tp.clone(), 0xffd36b, 60, 14, 12); w.burst(tp.clone(), 0xff5a5a, 30, 10, 12); w.sfx('win'); w.toast(`Delivered! ${delivered}/${GOAL}  +20s`, 1800); pickTargets(); if (delivered >= GOAL) return finish(true); } }
     // beams
     beams.forEach((b, i) => { const t = targets[i]; b.visible = !!t; if (t) { b.position.set(t.x, t.ty + 340, t.z); (b.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.1 * Math.sin(w.time * 3 + i); } });
     // wraiths
@@ -102,12 +111,12 @@ export function sleigh3d(): Mode3D {
     for (const b of bolts.slice()) {
       b.m.position.addScaledVector(b.v, dt); b.life -= dt; let dead = b.life <= 0; const p = b.m.position;
       if (!dead && b.own === 'p') for (const wr of wraiths) if (wr.g.position.distanceTo(p) < 5) { wr.hp--; dead = true; w.burst(p, 0xc27aff, 14, 8, 2); w.sfx('hit', 1.3); if (wr.hp <= 0) { w.scene.remove(wr.g); wraiths.splice(wraiths.indexOf(wr), 1); kills++; score += 100; w.burst(wr.g.position, 0xb06aff, 50, 16, 4); w.sfx('boom'); if (kills % 4 === 0 && hp < 6) { hp++; w.toast('+1 health', 1000); } } break; }
-      if (!dead && b.own === 'e' && inv <= 0 && p.distanceTo(pos) < 3.8) { hp--; inv = 1.2; dead = true; w.burst(pos, 0xff5a8a, 24, 10, 4); w.sfx('hurt'); w.e.shake(0.6); if (hp <= 0) return finish(false); }
+      if (!dead && b.own === 'e' && inv <= 0 && p.distanceTo(pos) < 3.8) { hp -= w.dm; inv = 1.2; dead = true; w.burst(pos, 0xff5a8a, 24, 10, 4); w.sfx('hurt'); w.e.shake(0.6); if (hp <= 0) return finish(false); }
       if (!dead && p.y < w.height(p.x, p.z)) dead = true;
       if (dead) { w.scene.remove(b.m); bolts.splice(bolts.indexOf(b), 1); }
     }
-    cast.update(dt, pos, zeroV);
-    w.setHud(hud() + cast.hud());
+    cast.update(dt, pos, zeroV); guide.update(dt, pos);
+    w.setHud(hud() + cast.hud() + guide.html());
   }
   function hud() {
     let near: House | null = null, nd = 1e9; for (const t of targets) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < nd) { nd = d; near = t; } }

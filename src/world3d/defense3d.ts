@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Mode3D, World, mat, clamp, TAU, dotTexture } from './core';
 import { save } from '../engine/save';
 import { Cast } from './cast';
+import { Guide } from './guide';
 
 interface TDef { name: string; cost: number; range: number; rate: number; dmg: number; color: number; desc: string }
 const TOWERS: TDef[] = [
@@ -27,13 +28,21 @@ export function defense3d(): Mode3D {
     [[-5, -100], [8, -62], [30, -40], [46, -22], [WORKSHOP.x, WORKSHOP.z]],
   ];
   const best = () => save.get<{ wave: number; score: number }>('w3:defense', { wave: 0, score: 0 });
-  let cast!: Cast; const zeroV = new THREE.Vector3();
+  let cast!: Cast, guide!: Guide; const zeroV = new THREE.Vector3();
   const mode: Mode3D = {
     id: 'defense', title: 'Elf Defense',
     opts: { size: 380, seg: 130, amp: 16, flat: 130, trees: 320, villages: 2, treeClear: 105, cursor: true, fog: 0.004 },
     help: ['Toy soldiers are marching on the Workshop! Build towers anywhere beside the paths.', '1-4 choose a tower · Click to build · Click a tower to select it (U upgrade, X sell)', 'WASD pan · Q/E or right-drag rotate · Wheel zoom · Space calls the next wave early', `Survive ${WAVES} waves. Bosses arrive on waves 5, 10 and 15.`],
     mobileHelp: ['Tap the ground to build the selected tower · Tap a tower to upgrade or sell it', 'Drag to pan · Pinch to zoom · Twist two fingers to rotate', 'Choose a tower from the bar at the bottom. Next wave starts the next attack early for bonus coins.', `Survive ${WAVES} waves. Bosses arrive on waves 5, 10 and 15.`],
-    init(world) { w = world; cast = new Cast(w); ['glimmer','maestro','yeti','jingle','dotty','bramble'].forEach((id, i) => { const a = i * 1.05 + 0.5, d = 28 + (i % 3) * 14; cast.place(id, 10 + Math.cos(a) * d, Math.sin(a) * d, { wander: 6 }); }); build(); reset(); w.e.music('defense', 0.5); },
+    init(world) { w = world; cast = new Cast(w);
+      guide = new Guide(w, 'defense', [
+        { text: 'Pick a tower from the bar at the bottom (keys 1-4)', touchText: 'Tap a tower in the bar at the bottom', done: () => w.keys.has('Digit1') || w.keys.has('Digit2') || w.keys.has('Digit3') || w.keys.has('Digit4') || towers.length > 0 || sel > 0 },
+        { text: 'Click the ground next to a path to build it', touchText: 'Tap the ground next to a path to build', done: () => towers.length >= 1 },
+        { text: 'Build a second tower. More towers means a stronger defense', done: () => towers.length >= 2 },
+        { text: 'Start the first wave: press Space or the green button', touchText: 'Tap the Start button', done: () => wave >= 1 },
+        { text: 'Click a tower, then U to upgrade it (or the Upgrade button)', touchText: 'Tap a tower, then Upgrade', done: () => towers.some((t) => t.lvl > 0) },
+      ]);
+      guide.objective = () => wave === 0 ? { text: 'Build towers beside the paths, then start wave 1' } : wave >= WAVES && foes.length === 0 ? { text: 'You held the Workshop!' } : { text: `Hold the line! Wave ${wave}/${WAVES} · ${lives} lives · ${coins} coins to spend. Upgrade towers between waves` }; ['glimmer','maestro','yeti','jingle','dotty','bramble'].forEach((id, i) => { const a = i * 1.05 + 0.5, d = 28 + (i % 3) * 14; cast.place(id, 10 + Math.cos(a) * d, Math.sin(a) * d, { wander: 6 }); }); build(); reset(); w.e.music('defense', 0.5); },
     update(dt) { tick(dt); },
     dispose() { bar?.remove(); infoEl?.remove(); },
   };
@@ -74,7 +83,7 @@ export function defense3d(): Mode3D {
   const stat = (t: Tower) => { const d = TOWERS[t.def], m = 1 + (t.lvl - 1) * 0.35; return { range: d.range * (1 + (t.lvl - 1) * 0.08), dmg: d.dmg * m, rate: d.rate * (1 - (t.lvl - 1) * 0.1) }; };
   function reset() {
     for (const t of towers) w.scene.remove(t.g, t.ring); for (const f of foes) w.scene.remove(f.g); for (const s of shots) w.scene.remove(s.m);
-    towers = []; foes = []; shots = []; sel = 0; picked = null; coins = 220; lives = 20; wave = 0; spawnQ = []; nextT = 30; over = false; kills = 0; score = 0; w.ended = false; focus.set(10, 0, 0); dist = 62; w.camYaw = 0.5; w.camPitch = 1.0; refreshBar();
+    towers = []; foes = []; shots = []; sel = 0; picked = null; coins = w.dm < 1 ? 320 : w.dm > 1 ? 170 : 220; lives = 20; wave = 0; spawnQ = []; nextT = 30; over = false; kills = 0; score = 0; w.ended = false; focus.set(10, 0, 0); dist = 62; w.camYaw = 0.5; w.camPitch = 1.0; refreshBar();
   }
   function makeFoe(kind: Foe['kind'], path: number): Foe {
     const g = new THREE.Group(), s = kind === 'boss' ? 2.6 : kind === 'tank' ? 1.5 : 1;
@@ -93,7 +102,7 @@ export function defense3d(): Mode3D {
   }
   function groundPoint() { const r = new THREE.Raycaster(); r.setFromCamera(w.ndc, w.camera); const o = r.ray.origin, d = r.ray.direction; if (d.y > -0.01) return null; const t = -o.y / d.y; return new THREE.Vector3(o.x + d.x * t, 0, o.z + d.z * t); }
   function canBuild(x: number, z: number) { if (Math.hypot(x, z) > 120) return false; if (pathDist(x, z) < 6.4) return false; if (Math.hypot(x - WORKSHOP.x - 8, z - WORKSHOP.z) < 12) return false; return !towers.some((t) => Math.hypot(t.x - x, t.z - z) < 5); }
-  function killFoe(f: Foe) { w.scene.remove(f.g); foes.splice(foes.indexOf(f), 1); coins += f.val; kills++; score += f.val * 2; w.burst(f.pos.clone().setY(f.pos.y + 1.5), f.kind === 'boss' ? 0xffd36b : 0xffffff, f.kind === 'boss' ? 70 : 16, 8, 4); w.sfx(f.kind === 'boss' ? 'boom' : 'pop', 0.9 + Math.random() * 0.3); }
+  function killFoe(f: Foe) { w.scene.remove(f.g); foes.splice(foes.indexOf(f), 1); coins += f.val; kills++; score += f.val * 2; w.popText(f.pos.clone().setY(f.pos.y + 3.5), `+${f.val}◉`, '#ffd36b', 1); w.burst(f.pos.clone().setY(f.pos.y + 1.5), f.kind === 'boss' ? 0xffd36b : 0xffffff, f.kind === 'boss' ? 70 : 16, 8, 4); w.sfx(f.kind === 'boss' ? 'boom' : 'pop', 0.9 + Math.random() * 0.3); }
   function hurt(f: Foe, d: number) { f.hp -= d; const r = clamp(f.hp / f.max, 0, 1); f.bar.scale.x = Math.max(0.01, 2.4 * r); (f.bar.material as THREE.SpriteMaterial).color.setHex(r > 0.5 ? 0x5aff8a : r > 0.25 ? 0xffd36b : 0xff5a5a); if (f.hp <= 0 && foes.includes(f)) killFoe(f); }
   function fire(t: Tower, f: Foe) {
     const s = stat(t), d = t.def, o = t.g.position.clone(); o.y += d === 3 ? 5.4 : 3; w.sfx(d === 2 ? 'boom' : d === 3 ? 'zap' : d === 1 ? 'pop' : 'throw', 0.9 + Math.random() * 0.25);
@@ -150,15 +159,15 @@ export function defense3d(): Mode3D {
       const ok = canBuild(gp.x, gp.z) && coins >= TOWERS[sel].cost && !hov; ghost.visible = ghostRing.visible = !hov; ghost.clear();
       const pv = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3, 12), new THREE.MeshBasicMaterial({ color: ok ? 0x7dff9a : 0xff5a5a, transparent: true, opacity: 0.5 })); pv.position.y = 1.5; ghost.add(pv); ghost.position.set(gp.x, w.height(gp.x, gp.z), gp.z);
       ghostRing.position.set(gp.x, w.height(gp.x, gp.z) + 0.3, gp.z); ghostRing.scale.setScalar(TOWERS[sel].range); (ghostRing.material as THREE.MeshBasicMaterial).color.setHex(ok ? 0x7dff9a : 0xff5a5a);
-      if (w.click(0) && w.my < w.renderer.domElement.clientHeight - 80) { if (ok) { const t = mkTower(sel, gp.x, gp.z); towers.push(t); coins -= TOWERS[sel].cost; w.sfx('place'); w.burst(t.g.position, 0xffffff, 16, 5); refreshBar(); } else { w.sfx('error'); w.toast(coins < TOWERS[sel].cost ? 'Not enough coins' : 'Cannot build there', 900); } }
+      if (w.click(0) && w.my < w.renderer.domElement.clientHeight - 80) { if (ok) { const t = mkTower(sel, gp.x, gp.z); towers.push(t); coins -= TOWERS[sel].cost; w.popText(new THREE.Vector3(gp.x, w.height(gp.x, gp.z) + 6, gp.z), `-${TOWERS[sel].cost}◉`, '#ff8a8a', 1); w.sfx('place'); w.burst(t.g.position, 0xffffff, 16, 5); refreshBar(); } else { w.sfx('error'); w.toast(coins < TOWERS[sel].cost ? 'Not enough coins' : 'Cannot build there', 900); } }
     }
     if (gp && w.click(0) && hov) { picked = hov; w.sfx('click'); } else if (w.click(0) && gp && !hov && picked) picked = null;
     for (const t of towers) { t.ring.visible = t === picked; if (t === picked) t.ring.scale.setScalar(stat(t).range); }
     if (picked) { if (w.hit('KeyU')) upgrade(); if (w.hit('KeyX')) sell(); }
     infoEl.style.display = picked ? 'block' : 'none';
     if (picked) { const d = TOWERS[picked.def], s = stat(picked), up = Math.round(d.cost * 0.75 * picked.lvl), html = `<b>${d.name} L${picked.lvl}</b><br>Damage ${s.dmg.toFixed(1)} · Range ${s.range.toFixed(0)}<div style="margin-top:6px;display:flex;gap:6px">${picked.lvl < 3 ? `<button id="tu" style="flex:1;padding:7px;border-radius:0;border:0;background:${coins >= up ? '#2a9a5a' : '#555'};color:#fff;font-weight:700">Upgrade ${up}◉</button>` : '<span>Max level</span>'}<button id="ts" style="flex:1;padding:7px;border-radius:0;border:0;background:#8a2a3a;color:#fff;font-weight:700">Sell ${Math.round(picked.spent * 0.7)}◉</button></div>`; if (infoEl.dataset.h !== html) { infoEl.dataset.h = html; infoEl.innerHTML = html; (infoEl.querySelector('#tu') as HTMLElement | null)?.addEventListener('click', upgrade); (infoEl.querySelector('#ts') as HTMLElement).addEventListener('click', sell); } }
-    cast.update(dt, focus, zeroV, 7);
-    w.setHud(cast.hud() + `<div style="position:absolute;left:18px;top:14px;font-size:20px;font-weight:700">♥ ${lives} &nbsp; ◉ ${coins}<div style="font-size:16px;font-weight:400;margin-top:4px">Wave ${wave}/${WAVES} · ${foes.length + spawnQ.length} toys</div></div><div style="position:absolute;right:110px;top:14px;font-size:14px;opacity:.7">Best wave ${best().wave}</div>`);
+    cast.update(dt, focus, zeroV, 7); guide.update(dt, focus);
+    w.setHud(cast.hud() + guide.html() + `<div style="position:absolute;left:18px;top:14px;font-size:20px;font-weight:700">♥ ${lives} &nbsp; ◉ ${coins}<div style="font-size:16px;font-weight:400;margin-top:4px">Wave ${wave}/${WAVES} · ${foes.length + spawnQ.length} toys</div></div><div style="position:absolute;right:110px;top:14px;font-size:14px;opacity:.7">Best wave ${best().wave}</div>`);
   }
   function upgrade() { const t = picked; if (!t || t.lvl >= 3) return; const up = Math.round(TOWERS[t.def].cost * 0.75 * t.lvl); if (coins < up) { w.sfx('error'); w.toast('Not enough coins', 900); return; } coins -= up; t.spent += up; t.lvl++; w.sfx('upgrade'); w.burst(t.g.position, 0xffd36b, 24, 6, 5); t.g.scale.setScalar(1 + (t.lvl - 1) * 0.12); refreshBar(); }
   function sell() { const t = picked; if (!t) return; coins += Math.round(t.spent * 0.7); w.scene.remove(t.g, t.ring); towers.splice(towers.indexOf(t), 1); picked = null; w.sfx('coin'); refreshBar(); }

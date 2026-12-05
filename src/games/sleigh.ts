@@ -341,6 +341,7 @@ const def: GameDef = {
     'You glide home as the sun climbs over the Frostbound mountains. The longest night is over. Merry Christmas!',
   ],
   controls: ['WASD / arrows: steer the sleigh', 'Mouse: aim · hold click: fire', 'Space: drop a gift over a chimney', 'Shift / K: dash · E / right-click: Star Burst', 'Esc / P: pause'],
+  goal: () => 'Shoot gremlins and drop gifts down chimneys. Survive to the boss.',
   campaignLevels: 4, levelName: (i) => RUN_NAMES[i], levelIntro: (i) => RUN_INTROS[i], levelMinutes: () => 12.5,
   shop, createLevel: (c) => new Run(c),
   emblem(g, x, y, t) { g.save(); g.translate(x, y + 90 + Math.sin(t * 2) * 8); g.scale(2.4, 2.4); g.fillStyle = pal.red; g.beginPath(); g.moveTo(-40, 16); g.quadraticCurveTo(-46, 36, -30, 38); g.lineTo(36, 38); g.quadraticCurveTo(54, 36, 50, 8); g.lineTo(30, 14); g.lineTo(-30, 10); g.closePath(); g.fill(); g.strokeStyle = pal.gold; g.lineWidth = 4; g.stroke(); drawSnowman(g, 0, 20, 0.62, { hat: 'santa', hatColor: pal.red, scarf: pal.good, mood: 'grin', armAngle: 1.3 }); g.restore(); drawStar(g, x - 220, y, 10, pal.gold, t); drawStar(g, x + 240, y + 40, 8, pal.gold, -t); },

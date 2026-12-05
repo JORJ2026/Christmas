@@ -380,6 +380,7 @@ const def: GameDef = {
     'You smile and reach for the snow. Merry Christmas, Master Snowman-Maker!',
   ],
   controls: ['Roll: mouse or WASD, click to push faster', 'Space / click: bank the ball', 'Stack: drag balls (biggest first)', 'Dress: click tabs and accessories', 'Esc / P: pause'],
+  goal: () => 'Build the ordered snowman: stack balls biggest first, then dress it.',
   campaignLevels: 8, levelName: (i) => NAMES[i], levelIntro: (i) => INTROS[i], levelMinutes: (i) => (i === 7 ? 8 : 6.5) + (i >= 3 ? 1 : 0),
   shop, createLevel: (c) => new Level(c),
   emblem(g, x, y, t) { drawFrosty(g, x, y + 120, [34, 26, 19], { hat: 'top_black', scarf: 'sc_cane', nose: 'n_carrot', mood: 'm_grin', prop: 'p_broom', buttons: 'b_3' }, 2.3, t); },

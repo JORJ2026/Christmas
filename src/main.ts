@@ -32,7 +32,7 @@ const default3d = () => save.get<string>('mode:default', webglOk ? '3d' : '2d') 
 class Blank implements Scene { update() { /* idle while 3D runs */ } draw(g: CanvasRenderingContext2D) { g.fillStyle = '#0b1430'; g.fillRect(0, 0, W, H); } }
 
 class Hub implements Scene {
-  ui = new Ui(); t = 0; page: 'main' | 'settings' | 'loading' = 'main'; msg = '';
+  ui = new Ui(); t = 0; page: 'main' | 'settings' | 'loading' | 'welcome' | 'howto' = 'main'; msg = '';
   rebind: Action | null = null; confirmReset = 0;
   constructor(public e: Engine) {}
   enter() { this.e.music('hub', 0.3); }
@@ -56,7 +56,7 @@ class Hub implements Scene {
     box.style.cssText += `;display:block;left:${r.left + h.x * k}px;top:${r.top + h.y * k}px;width:${w}px;height:${hh}px;clip-path:path(evenodd,'M0 0H${w}V${hh}H0Z M${bx} ${by}h${bw}v${bh}h${-bw}Z')`;
   }
   async open(id: string) {
-    this.page = 'loading'; this.msg = 'Loading…';
+    save.set('last:play', { id, d3: false }); this.page = 'loading'; this.msg = 'Loading…';
     try {
       const def = (await GAMES.find((g) => g.id === id)!.load()).default;
       const shell = new GameShell(this.e, def, () => this.e.setScene(this));
@@ -65,7 +65,7 @@ class Hub implements Scene {
     } catch (err) { this.page = 'main'; console.error(err); }
   }
   async open3d(id: string) {
-    this.page = 'loading'; this.msg = 'Loading 3D…';
+    save.set('last:play', { id, d3: true }); this.page = 'loading'; this.msg = 'Loading 3D…';
     try {
       const { start3d } = await import('./world3d');
       await start3d(this.e, id, () => { this.page = 'main'; this.e.setScene(this); });
@@ -84,7 +84,15 @@ class Hub implements Scene {
     }
     if (this.page === 'settings' && e.input.pressed('pause')) this.page = 'main';
     if (!id) return;
+    if (this.page === 'welcome') {
+      if (id === 'dEasy' || id === 'dNormal' || id === 'dHard') { s.difficulty = id === 'dEasy' ? 'easy' : id === 'dHard' ? 'hard' : 'normal'; e.applySettings(); saveSettings(s); }
+      else if (id === 'welcomeGo') { save.set('welcomed', true); this.page = 'main'; }
+      return;
+    }
+    if (this.page === 'howto') { if (id === 'close') this.page = 'main'; return; }
     if (this.page === 'main') {
+      if (id === 'howto') { this.page = 'howto'; return; }
+      if (id === 'cont') { const l = save.get<{ id: string; d3: boolean } | null>('last:play', null); if (l) { if (l.d3) void this.open3d(l.id); else void this.open(l.id); } return; }
       if (id === 'settings') this.page = 'settings';
       else if (id.startsWith('g:')) void this.open(id.slice(2));
       else if (id.startsWith('g3:')) void this.open3d(id.slice(3));
@@ -119,12 +127,14 @@ class Hub implements Scene {
     { const d = new Date(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, '0'); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, W, 30); text(g, `${hh}:${mm}`, 24, 21, 15, '#fff', 'left', true);
       for (let i = 0; i < 4; i++) { g.fillStyle = '#fff'; g.fillRect(W - 120 + i * 6, 20 - i * 3 - 3, 4, 3 + i * 3); } text(g, 'Frostbound', W - 140, 21, 13, ios.label2, 'right');
       g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(W - 78.5, 9.5, 30, 14); g.fillStyle = ios.green; g.fillRect(W - 76, 12, 22, 9); g.fillStyle = '#fff'; g.fillRect(W - 47, 13, 3, 7); }
-    if (this.page !== 'settings') { g.save(); g.shadowColor = 'rgba(160,210,255,.7)'; g.shadowBlur = 24; text(g, 'Frostbound', 40, 98, 48, '#fff', 'left', true); g.restore(); }
+    if (this.page === 'main' || this.page === 'loading') { g.save(); g.shadowColor = 'rgba(160,210,255,.7)'; g.shadowBlur = 24; text(g, 'Frostbound', 40, 98, 48, '#fff', 'left', true); g.restore(); }
     let totalStars = 0; for (const gm of GAMES) totalStars += loadProfile(gm.id, META[gm.id].levels).stars.reduce((a, b) => a + b, 0);
-    text(g, 'Five Christmas games starring a very determined snowman', 42, 130, 18, ios.label2, 'left'); pill(g, W - 190, 118, 150, 30); text(g, `★ ${totalStars} collected`, W - 115, 139, 15, pal.gold, 'center', true);
+    if (this.page === 'main' || this.page === 'loading') { if (!save.get('last:play', null)) text(g, 'Five Christmas games starring a very determined snowman. Tap a game to start', 42, 130, 18, ios.label2, 'left'); pill(g, W - 190, 118, 150, 30); text(g, `★ ${totalStars} collected`, W - 115, 139, 15, pal.gold, 'center', true); }
     for (let i = 0; i < 7; i++) { const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + i * 1.7); g.globalAlpha = tw; g.fillStyle = pal.gold; g.beginPath(); g.arc(W / 2 - 300 + i * 100 + Math.sin(i) * 20, 40 + Math.cos(i * 2) * 14, 2 + tw * 2, 0, 6.3); g.fill(); } g.globalAlpha = 1;
     if (this.page !== 'main') this.hidePreview();
     if (this.page === 'settings') return this.drawSettings(g);
+    if (this.page === 'welcome') return this.drawWelcome(g);
+    if (this.page === 'howto') return this.drawHowTo(g);
     const order = GAMES.map((x) => x.id); this.hoverInfo = null;
     order.forEach((id, i) => {
       const m = META[id], row = i < 3 ? 0 : 1, n = row === 0 ? 3 : 2, idx = row === 0 ? i : i - 3;
@@ -160,9 +170,32 @@ class Hub implements Scene {
       g.restore();
     });
     this.updatePreview();
-    this.ui.button(g, e, 'settings', W - 190, 62, 150, 44, 'Settings', { color: '#3a3f7a', size: 18 });
+    this.ui.button(g, e, 'settings', W - 190, 62, 150, 44, 'Settings', { color: '#3a3f7a', size: 18 }); this.ui.button(g, e, 'howto', W - 350, 62, 150, 44, 'How to play', { color: '#3a3f7a', size: 18 });
+    { const l = save.get<{ id: string; d3: boolean } | null>('last:play', null); if (l && META[l.id]) this.ui.button(g, e, 'cont', 42, 138, 360, 30, `Continue: ${META[l.id].title} ${l.d3 ? '3D' : '2D'}`, { size: 16 }); }
     pill(g, W / 2 - 330, H - 40, 660, 26); text(g, `Original art, music & code · M mute · F fullscreen · v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`, W / 2, H - 22, 13, ios.label2, 'center');
     if (this.page === 'loading') { panel(g, W / 2 - 150, H / 2 - 40, 300, 80); text(g, this.msg, W / 2, H / 2 + 8, 26, '#fff', 'center', true); }
+  }
+  drawWelcome(g: CanvasRenderingContext2D) {
+    const e = this.e, ui = this.ui, s = e.settings, px = W / 2 - 360, py = 130;
+    panel(g, px, py, 720, 450, 0.94); navBar(g, px, py, 720, 'Welcome to Frostbound');
+    wrap(g, 'Five Christmas games starring one very determined snowman. Each one has a 3D open world and a classic 2D version, and starts with a short tutorial that tells you exactly what to do.', px + 36, py + 100, 648, 28, 18, '#fff');
+    text(g, 'RECOMMENDED FIRST GAME: SNOWMAN SMASH', px + 36, py + 196, 13, pal.gold, 'left', true);
+    text(g, 'How hard should it be? (change any time in Settings)', px + 36, py + 244, 16, ios.label2, 'left');
+    (['easy', 'normal', 'hard'] as const).forEach((d, i) => { const on = s.difficulty === d; ui.button(g, e, d === 'easy' ? 'dEasy' : d === 'hard' ? 'dHard' : 'dNormal', px + 36 + i * 216, py + 262, 204, 48, d[0].toUpperCase() + d.slice(1), { color: on ? '#0a84ff' : '#3a3f7a', size: 18, sub: d === 'easy' ? 'more health and coins' : d === 'hard' ? 'tougher enemies' : 'recommended' }); });
+    ui.button(g, e, 'welcomeGo', px + 36, py + 350, 648, 54, 'Start playing', { size: 20 });
+  }
+  drawHowTo(g: CanvasRenderingContext2D) {
+    const e = this.e, ui = this.ui, px = 100, py = 70, pw = W - 200;
+    panel(g, px, py, pw, 590, 0.94); navBar(g, px, py, pw, 'How to play'); ui.button(g, e, 'close', px + pw - 110, py + 8, 96, 36, 'Done', { size: 16 });
+    const rows: [string, string, string][] = [
+      ['Snowman Smash', 'Smash every snowman before your hearts run out.', 'WASD move · Space jump · click throw · R snow bomb. Walk over glowing piles to refill.'],
+      ['Frosty Forge', 'Build the snowmen customers order.', 'E roll a ball over fresh snow, stack big to small on a glowing ring, then dress it.'],
+      ['North Pole Express', 'Reach the goal, collect gifts and Present Caches.', 'WASD run · Space jump (twice for double jump). Follow the golden beam.'],
+      ['Elf Defense', 'Stop the gremlins reaching the Workshop.', 'Pick a tower (1-4), click beside the road to build, Space starts the wave, U upgrades.'],
+      ['Midnight Sleigh', 'Deliver gifts down chimneys before dawn.', 'Mouse steer · click fire · Space drop a gift over a chimney · Shift boost.'],
+    ];
+    rows.forEach((r, i) => { const y = py + 76 + i * 92; group(g, px + 24, y, pw - 48, 1, 80); text(g, r[0], px + 44, y + 28, 19, '#fff', 'left', true); text(g, r[1], px + 44, y + 52, 15, pal.gold, 'left'); text(g, r[2], px + 44, y + 72, 13, ios.label2, 'left'); });
+    text(g, 'On a phone: left thumb moves, right side looks or aims, big buttons do the actions. Every pause menu shows the controls again.', px + 24, py + 560, 14, ios.label2, 'left');
   }
   drawSettings(g: CanvasRenderingContext2D) {
     const e = this.e, s = e.settings, ui = this.ui;
@@ -206,6 +239,7 @@ function boot() {
   engine.start();
   (window as any).__fbReady = true; document.getElementById('boot')?.remove();
   if (isIOS && !isStandalone && !save.get<boolean>('tip:ios', false)) { save.set('tip:ios', true); engine.say('Tip: Share → Add to Home Screen for full-screen play'); }
+  if (!save.get('welcomed', false) && !location.hash) hub.page = 'welcome';
   const h = location.hash.replace('#', '');
   if (GAMES.some((g) => g.id === h)) void hub.open(h);
   else if (/3d$/.test(h) && GAMES.some((g) => g.id === h.slice(0, -2))) void hub.open3d(h.slice(0, -2));

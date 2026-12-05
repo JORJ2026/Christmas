@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Mode3D, World, Walker, makeSnowman, mat, rnd, clamp, TAU, dotTexture } from './core';
 import { save } from '../engine/save';
 import { Cast } from './cast';
+import { Guide } from './guide';
 
 const HATS = { top: { name: 'Top hat', c: 0x20232e }, santa: { name: 'Santa hat', c: 0xd22b3a }, beanie: { name: 'Beanie', c: 0x2aa68f } } as const;
 const SCARVES = [{ name: 'Red scarf', c: 0xd22b3a }, { name: 'Green scarf', c: 0x2a9a5a }, { name: 'Blue scarf', c: 0x3a7bd5 }, { name: 'Gold scarf', c: 0xf2c230 }];
@@ -25,14 +26,24 @@ export function forge3d(): Mode3D {
   const hatKeys = Object.keys(HATS) as HatK[], snowM = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.85, emissive: 0x2a3d70, emissiveIntensity: 0.5 });
   const trailM = new THREE.MeshBasicMaterial({ color: 0x8696b8, transparent: true, opacity: 0.55, depthWrite: false });
   const best = () => save.get<{ score: number; built: number }>('w3:forge', { score: 0, built: 0 });
-  let cast!: Cast;
+  let cast!: Cast, guide!: Guide;
   const mode: Mode3D = {
     id: 'forge', title: 'Frosty Forge',
     opts: { size: 420, seg: 140, amp: 22, flat: 70, trees: 420, villages: 3, treeClear: 38 },
     help: ['Roll snow into giant balls, stack them into snowmen and dress them to order.', 'E: start rolling / drop the ball on a glowing plot / dress a snowman', 'WASD move · Mouse look · Space jump', `Roll over fresh snow to grow the ball. Base big, middle medium, head small. Build ${GOAL} snowmen.`],
     mobileHelp: ['Left thumb: move · Right side: drag to look', 'ACT: roll a snowball / drop it on a glowing ring / dress a snowman', 'Roll over fresh snow to grow the ball. Base big, middle medium, head small.', `Build ${GOAL} snowmen and dress them to order.`],
     touch: [{ label: 'ACT', code: 'KeyE' }, { label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
-    init(world) { w = world; w.dbg.pl = () => pl; cast = new Cast(w); ['maestro','pip','yeti','jingle','glimmer','nuggs'].forEach((id, i) => { const a = i * 1.05 + 0.9, d = 40 + i * 13; cast.place(id, Math.cos(a) * d, Math.sin(a) * d, { wander: 6 }); }); reset(); w.e.music('forge', 0.4); },
+    init(world) { w = world; w.dbg.pl = () => pl; cast = new Cast(w);
+      { let sx = NaN, sz = NaN; const plotT = () => { let b: Plot | null = null, bd = 1e9; for (const p of plots) { if (p.state !== 'empty') continue; const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; b = p; } } return b ? new THREE.Vector3(b.x, 0, b.z) : null; };
+        guide = new Guide(w, 'forge', [
+          { text: 'Move around: WASD', touchText: 'Drag the left side of the screen to move', done: () => { if (Number.isNaN(sx)) { sx = pl.pos.x; sz = pl.pos.z; } return Math.hypot(pl.pos.x - sx, pl.pos.z - sz) > 5; } },
+          { text: 'Press E to start rolling a snowball, then walk to grow it', touchText: 'Tap ACT to start rolling, then walk to grow the ball', done: () => rolling !== null },
+          { text: 'Keep rolling over fresh snow until the ball is big (BASE size)', done: () => (rolling?.r ?? 0) >= 1.4 || plots.some((p) => p.state !== 'empty' || p.layers.length > 0) },
+          { text: 'Walk to a glowing ring and press E to drop it. Build big, medium, then small', touchText: 'Walk to a glowing ring and tap ACT to drop the ball', done: () => plots.some((p) => p.layers.length > 0), target: plotT },
+        ]);
+        guide.objective = () => { let b: Plot | null = null, bd = 1e9; for (const p of plots) { if (p.state === 'done') continue; const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; b = p; } }
+          const tg = b ? new THREE.Vector3(b.x, 0, b.z) : null; if (b && b.state === 'built') return { text: `Dress the snowman: pick up a glowing hat/scarf, then press E here (${built}/${GOAL} done)`, target: tg };
+          return { text: `Build snowman ${built + 1}/${GOAL}: roll big, medium, small and stack them on a ring`, target: tg }; }; } ['maestro','pip','yeti','jingle','glimmer','nuggs'].forEach((id, i) => { const a = i * 1.05 + 0.9, d = 40 + i * 13; cast.place(id, Math.cos(a) * d, Math.sin(a) * d, { wander: 6 }); }); reset(); w.e.music('forge', 0.4); },
     update(dt) { tick(dt); },
   };
   function signTex(p: Plot) {
@@ -95,7 +106,7 @@ export function forge3d(): Mode3D {
     if (!p.scarfOn && scarfHeld !== null) { if (scarfHeld === p.scarf) { const s = scarfMesh(SCARVES[p.scarf].c, head.r * 0.9); s.position.set(p.x, head.m.position.y - head.r * 0.82, p.z); s.scale.setScalar(1); p.g.add(s); p.scarfOn = true; scarfHeld = null; did = true; void mid; } else { w.toast(`They want a ${SCARVES[p.scarf].name}.`, 1800); w.sfx('error'); return; } }
     if (!did) { w.toast('Find the right hat and scarf first.', 1500); return; }
     w.sfx('upgrade'); signTex(p);
-    if (p.hatOn && p.scarfOn) { p.state = 'done'; built++; score += 100 + p.quality * 3; signTex(p); w.sfx('win'); w.burst(head.m.position, 0xffd36b, 60, 10, 6); w.burst(head.m.position, 0xff6a6a, 30, 8, 6); w.toast(`Order complete! +${100 + p.quality * 3} (${built}/${GOAL})`, 2400); if (built >= GOAL) finish(); }
+    if (p.hatOn && p.scarfOn) { p.state = 'done'; built++; score += 100 + p.quality * 3; w.popText(head.m.position.clone().setY(head.m.position.y + 3), `+${100 + p.quality * 3}`, '#ffd36b', 1.2); signTex(p); w.sfx('win'); w.burst(head.m.position, 0xffd36b, 60, 10, 6); w.burst(head.m.position, 0xff6a6a, 30, 8, 6); w.toast(`Order complete! +${100 + p.quality * 3} (${built}/${GOAL})`, 2400); if (built >= GOAL) finish(); }
   }
   function finish() { over = true; const b = best(); save.set('w3:forge', { score: Math.max(b.score, score), built: Math.max(b.built, built) }); w.end('Workshop Master!', [`All ${GOAL} orders delivered. Score ${score}.`, `Best: ${Math.max(b.score, score)}`], () => { reset(); w.resume(); }); w.sfx('win'); }
   function near(p: Plot, d = 5.5) { return Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) < d; }
@@ -132,8 +143,8 @@ export function forge3d(): Mode3D {
       else if (nb) { loose.splice(loose.indexOf(nb), 1); rolling = nb; w.sfx('click'); }
       else { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), snowM); m.castShadow = true; m.scale.setScalar(0.5); w.scene.add(m); rolling = { m, r: 0.5 }; w.sfx('click'); }
     }
-    cast.update(dt, pl.pos, pl.vel);
-    w.setHud(hud() + cast.hud());
+    cast.update(dt, pl.pos, pl.vel); guide.update(dt, pl.pos);
+    w.setHud(hud() + cast.hud() + guide.html());
   }
   function hud() {
     const b = best(), r = rolling ? rolling.r : 0, want = r >= 1.4 ? 'BASE size' : r >= 0.8 ? 'MIDDLE size' : r >= 0.45 ? 'HEAD size' : 'tiny';

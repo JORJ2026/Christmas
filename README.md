@@ -79,3 +79,10 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 - Redrawn tower art (all 8 towers with metal shading, bells, beacon glow, barracks windows), tile art (strata, stones, ice facets and icicles, spikes, spring pad, riveted blocks, conveyor belts), chimneys, workshop, toy-soldier guards and shaded projectiles.
 - Glass HUD strips in every game, shaded hearts, glossy bars with hairlines, glass toasts and FPS pill, an iOS-style pause sheet, Esc closes Settings, page dots on story slides, grouped result stats, glass tooltips.
 - 3D: sheet and fade-in animations, button press feedback, haptic ticks on supported phones, tabular numbers in the HUD.
+
+## v2.0: onboarding and clarity
+
+- Every 3D mode opens with a short tutorial card (move, jump, act, first success) with a golden arrow and light beam to the target, then keeps a live OBJECTIVE card. It pulses if you idle for 10 seconds. Press T to skip.
+- 2D games show a goal chip while playing, a Goal line and controls on each level intro, and the goal plus controls in the pause menu. 3D pause sheets show the controls too.
+- Floating feedback numbers for hits, kills, gifts, deliveries and coin spending in 3D; Difficulty (Easy/Normal/Hard) now also affects the 3D modes.
+- First launch shows a welcome sheet with a difficulty choice, the hub has a How to play page and a Continue shortcut to your last game.

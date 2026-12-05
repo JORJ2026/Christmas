@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Mode3D, World, Walker, makeSnowman, mat, rnd, TAU, dotTexture, clamp } from './core';
 import { save } from '../engine/save';
 import { Cast } from './cast';
+import { Guide } from './guide';
 
 interface Plat { m: THREE.Mesh; x: number; y: number; z: number; hw: number; type: 'static' | 'move' | 'crumble' | 'bounce'; ax: number; az: number; ph: number; sp: number; cr: number; fall: number; ox: number; oy: number; oz: number; dx: number; dz: number; cp: boolean }
 interface Gift { m: THREE.Object3D; x: number; y: number; z: number; got: boolean; cache: number }
@@ -13,7 +14,7 @@ export function express3d(): Mode3D {
   let cp: { x: number; y: number; z: number } | null = null, trainT = 0, standing: Plat | null = null, hint = ''; const cacheMesh: THREE.Object3D[] = [], cachePos: THREE.Vector3[] = [];
   let train: THREE.Group | null = null, offGround = 0;
   const best = () => save.get<{ time: number; gifts: number }>('w3:express', { time: 0, gifts: 0 });
-  let cast!: Cast;
+  let cast!: Cast, guide!: Guide;
   const mode: Mode3D = {
     id: 'express', title: 'North Pole Express',
     opts: { size: 560, seg: 170, amp: 46, flat: 60, trees: 380, villages: 2, treeClear: 34, fog: 0.0062 },
@@ -22,7 +23,15 @@ export function express3d(): Mode3D {
     touch: [{ label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) {
       w = world; w.dbg.pl = () => pl; w.groundFn = (x, z, y) => { let b: number | null = null; for (const p of plats) { if (p.fall > 0.9) continue; if (Math.abs(x - p.x) <= p.hw && Math.abs(z - p.z) <= p.hw) { const top = p.y + 0.4; if (top <= y && (b === null || top > b)) b = top; } } return b; };
-      cast = new Cast(w); reset(); const st = plats.filter((p) => p.type === 'static' && p.hw >= 2); ['pip','nuggs','reed','quill','fenn','wagon'].forEach((id, i) => { const p = st[Math.floor(((i + 1) * st.length) / 7)]; if (p) cast.place(id, p.x, p.z, { y: p.y + 0.4 }); }); w.e.music('express', 0.5);
+      cast = new Cast(w); reset();
+      { let sx = NaN, sz = NaN; const cacheT = () => { let b: THREE.Vector3 | null = null, bd = 1e9; cachePos.forEach((p, i) => { if (caches[i]) return; const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; b = p; } }); return b as THREE.Vector3 | null; };
+        guide = new Guide(w, 'express', [
+          { text: 'Move around: WASD', touchText: 'Drag the left side of the screen to move', done: () => { if (Number.isNaN(sx)) { sx = pl.pos.x; sz = pl.pos.z; } return Math.hypot(pl.pos.x - sx, pl.pos.z - sz) > 5; } },
+          { text: 'Jump: press Space', touchText: 'Tap JUMP', done: () => !pl.onGround },
+          { text: 'Double jump: press Space again in mid-air', touchText: 'Tap JUMP again in mid-air', done: () => pl.jumps >= 2 },
+          { text: 'Follow the golden beam to a Present Cache. If you fall you restart at the last checkpoint', done: () => caches.some(Boolean), target: cacheT },
+        ], { beam: false });
+        guide.objective = () => ({ text: `Collect the Present Caches: ${caches.filter(Boolean).length}/${COURSES}. Gifts are bonus stars`, target: cacheT() }); } const st = plats.filter((p) => p.type === 'static' && p.hw >= 2); ['pip','nuggs','reed','quill','fenn','wagon'].forEach((id, i) => { const p = st[Math.floor(((i + 1) * st.length) / 7)]; if (p) cast.place(id, p.x, p.z, { y: p.y + 0.4 }); }); w.e.music('express', 0.5);
     },
     update(dt) { tick(dt); },
     dispose() { w.groundFn = null; },
@@ -95,7 +104,7 @@ export function express3d(): Mode3D {
     for (const g of gifts) {
       if (g.got) continue; g.m.rotation.y += dt * 1.8; g.m.position.y = g.y + Math.sin(w.time * 2 + g.x) * 0.25;
       if (Math.hypot(g.x - pl.pos.x, g.z - pl.pos.z) < (g.cache >= 0 ? 3 : 1.6) && Math.abs(g.y - pl.pos.y - 1.3) < (g.cache >= 0 ? 3.2 : 1.8)) {
-        g.got = true; w.scene.remove(g.m); w.burst(g.m.position, 0xffd36b, g.cache >= 0 ? 60 : 14, g.cache >= 0 ? 12 : 5, 4); w.sfx(g.cache >= 0 ? 'win' : 'coin', 1 + collected * 0.01);
+        g.got = true; w.popText(g.m.position.clone().setY(g.m.position.y + 1.5), g.cache >= 0 ? 'CACHE!' : '+1★', g.cache >= 0 ? '#7dff9a' : '#ffd36b', g.cache >= 0 ? 1.6 : 0.9); w.scene.remove(g.m); w.burst(g.m.position, 0xffd36b, g.cache >= 0 ? 60 : 14, g.cache >= 0 ? 12 : 5, 4); w.sfx(g.cache >= 0 ? 'win' : 'coin', 1 + collected * 0.01);
         if (g.cache >= 0) { caches[g.cache] = true; const n = caches.filter(Boolean).length; w.toast(`Present Cache ${n}/${COURSES} recovered!`, 2400); cacheMesh[g.cache * 2 + 1].visible = false; if (n === COURSES) finish(); } else collected++;
       }
     }
@@ -104,8 +113,8 @@ export function express3d(): Mode3D {
     // hint
     let nd = 1e9, ni = -1; cachePos.forEach((p, i) => { if (!caches[i]) { const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < nd) { nd = d; ni = i; } } });
     hint = ni >= 0 ? arrow(cachePos[ni], nd, ni) : '';
-    cast.update(dt, pl.pos, pl.vel);
-    w.setHud(hud() + cast.hud());
+    cast.update(dt, pl.pos, pl.vel); guide.update(dt, pl.pos);
+    w.setHud(hud() + cast.hud() + guide.html());
   }
   function arrow(p: THREE.Vector3, d: number, i: number) {
     const ang = Math.atan2(p.x - pl.pos.x, p.z - pl.pos.z) - (w.camYaw + Math.PI), deg = -(ang * 180) / Math.PI;

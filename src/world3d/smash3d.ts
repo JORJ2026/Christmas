@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Mode3D, World, Walker, makeSnowman, mat, rnd, clamp, TAU, blobShadow, placeBlob } from './core';
 import { save } from '../engine/save';
 import { Cast } from './cast';
+import { Guide } from './guide';
 
 interface Ball { m: THREE.Mesh; v: THREE.Vector3; own: 'p' | 'e'; dmg: number; life: number; big: boolean }
 interface Foe { blob: THREE.Mesh; g: THREE.Group; hp: number; max: number; kind: 'grunt' | 'slinger' | 'brute' | 'boss'; cd: number; sx: number; flash: number; vel: THREE.Vector3; r: number; hitH: number; phase: number }
@@ -12,7 +13,7 @@ export function smash3d(): Mode3D {
   let hp = 10, ammo = 14, wave = 0, toSpawn = 0, spawnT = 0, breakT = 3, score = 0, kills = 0, throwCd = 0, bombCd = 0, inv = 0, over = false, bossHp = 0;
   const ballG = new THREE.SphereGeometry(0.28, 10, 8), ballM = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x9ecbff, emissiveIntensity: 0.5 }), eBallM = new THREE.MeshStandardMaterial({ color: 0xffd2d2, emissive: 0xff4a4a, emissiveIntensity: 0.6 });
   const best = () => save.get<{ wave: number; score: number }>('w3:smash', { wave: 0, score: 0 });
-  let cast!: Cast;
+  let cast!: Cast, guide!: Guide, thrown = 0; const near = (list: { x: number; z: number }[], p: THREE.Vector3) => { let b: { x: number; z: number } | null = null, bd = 1e9; for (const o of list) { const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; b = o; } } return b ? new THREE.Vector3(b.x, 0, b.z) : null; };
   const mode: Mode3D = {
     id: 'smash', title: 'Snowman Smash',
     opts: { size: 440, seg: 150, amp: 30, flat: 75, trees: 520, villages: 3, treeClear: 62 },
@@ -20,14 +21,21 @@ export function smash3d(): Mode3D {
     mobileHelp: ['Left thumb: move · Right side: drag to aim', 'FIRE throws (hold to keep throwing, aim assist helps) · BOMB = Snow Bomb', 'Walk over glowing snow piles to refill ammo.', `Survive ${WAVES} waves. Waves 4 and 8 bring the Frost King.`],
     touch: [{ label: 'FIRE', code: 'Mouse0' }, { label: 'JUMP', code: 'Space' }, { label: 'BOMB', code: 'KeyR' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) {
-      w = world; w.dbg.pl = () => pl; cast = new Cast(w); w.dbg.cast = cast; ['tumble','squeak','bramble','barnaby','bolt','dotty'].forEach((id, i) => { const a = i * 1.05 + 0.4, d = 45 + i * 14; cast.place(id, Math.cos(a) * d, Math.sin(a) * d, { wander: 8 }); }); cast.onMeet = () => { ammo = Math.min(99, ammo + 10); }; reset();
+      w = world; w.dbg.pl = () => pl; cast = new Cast(w); w.dbg.cast = cast; ['tumble','squeak','bramble','barnaby','bolt','dotty'].forEach((id, i) => { const a = i * 1.05 + 0.4, d = 45 + i * 14; cast.place(id, Math.cos(a) * d, Math.sin(a) * d, { wander: 8 }); }); cast.onMeet = () => { ammo = Math.min(99, ammo + 10); };
+      { let sx = NaN, sz = NaN; guide = new Guide(w, 'smash', [
+        { text: 'Move around: WASD', touchText: 'Drag the left side of the screen to move', done: () => { if (Number.isNaN(sx)) { sx = pl.pos.x; sz = pl.pos.z; } return Math.hypot(pl.pos.x - sx, pl.pos.z - sz) > 6; } },
+        { text: 'Jump: press Space', touchText: 'Tap JUMP', done: () => !pl.onGround },
+        { text: 'Throw a snowball at a snowman: click', touchText: 'Hold FIRE (aim assist helps)', done: () => thrown > 0, target: () => near(foes.map((f) => ({ x: f.g.position.x, z: f.g.position.z })), pl.pos) },
+        { text: 'Smash your first snowman!', done: () => kills > 0, target: () => near(foes.map((f) => ({ x: f.g.position.x, z: f.g.position.z })), pl.pos) },
+      ]);
+      guide.objective = () => { const left = foes.length + toSpawn; if (ammo < 4) return { text: 'Low on snow! Walk over a glowing snow pile', target: near(piles, pl.pos) }; if (left > 0) return { text: `Smash the snowmen: ${left} left (wave ${Math.max(1, wave)}/${WAVES})`, target: near(foes.map((f) => ({ x: f.g.position.x, z: f.g.position.z })), pl.pos) }; return { text: `Wave ${wave + 1} is coming. Grab snow piles and get ready`, target: near(piles, pl.pos) }; }; } reset();
       w.e.music('smash', 0.5);
     },
     update(dt) { tick(dt); },
   };
   function reset() {
     for (const b of balls) w.scene.remove(b.m); for (const f of foes) w.scene.remove(f.g, f.blob);
-    balls = []; foes = []; hp = 10; ammo = 14; wave = 0; toSpawn = 0; breakT = 2; score = 0; kills = 0; over = false; bossHp = 0; inv = 0;
+    balls = []; foes = []; hp = 10; ammo = w.dm < 1 ? 24 : 14; wave = 0; toSpawn = 0; breakT = 2; score = 0; kills = 0; over = false; bossHp = 0; inv = 0;
     if (!pl) {
       pl = new Walker(w, makeSnowman({ hat: 'santa', scarf: 0xd22b3a })); pl.speed = 10; pl.maxJumps = 1;
       const wm = new THREE.MeshStandardMaterial({ color: 0xeaf3ff, roughness: 0.9 }), wg = new THREE.SphereGeometry(1, 14, 10);
@@ -57,10 +65,10 @@ export function smash3d(): Mode3D {
     balls.push({ m, v: dir.clone().multiplyScalar(speed), own, dmg, life: 4, big });
   }
   function dmgFoe(f: Foe, d: number, p: THREE.Vector3) {
-    f.hp -= d; f.flash = 0.18; w.burst(p, 0xcfe6ff, 10, 5); w.sfx('hit', 0.9 + Math.random() * 0.3);
+    f.hp -= d; f.flash = 0.18; w.popText(p.clone().setY(p.y + 1.2), `-${Math.round(d)}`, '#ffffff', 0.8); w.burst(p, 0xcfe6ff, 10, 5); w.sfx('hit', 0.9 + Math.random() * 0.3);
     if (f.kind === 'boss') bossHp = f.hp;
     if (f.hp <= 0) {
-      w.scene.remove(f.g, f.blob); foes.splice(foes.indexOf(f), 1); kills++; score += f.kind === 'boss' ? 1500 : f.kind === 'brute' ? 150 : 60; w.burst(f.g.position.clone().setY(f.g.position.y + 1.5), 0xffffff, 40, 9, 4); w.sfx(f.kind === 'boss' ? 'boom' : 'pop');
+      w.scene.remove(f.g, f.blob); foes.splice(foes.indexOf(f), 1); kills++; const gain = f.kind === 'boss' ? 1500 : f.kind === 'brute' ? 150 : 60; score += gain; w.popText(f.g.position.clone().setY(f.g.position.y + 3.2), `+${gain}`, '#ffd36b', 1.1); w.burst(f.g.position.clone().setY(f.g.position.y + 1.5), 0xffffff, 40, 9, 4); w.sfx(f.kind === 'boss' ? 'boom' : 'pop');
       if (Math.random() < 0.4 || f.kind !== 'grunt') ammo = Math.min(30, ammo + 3);
     }
   }
@@ -77,7 +85,7 @@ export function smash3d(): Mode3D {
     throwCd -= dt; bombCd -= dt; inv -= dt;
     // shooting
     if ((w.click(0) || (w.mouse[0] && throwCd <= 0)) && throwCd <= 0 && ammo > 0) {
-      w.aimDir(tmp); tmp.y += 0.07; tmp.normalize(); if (w.touch) { let bd = 0.965, bf: Foe | null = null; for (const f of foes) { tmp2.set(f.g.position.x - pl.pos.x, f.g.position.y + f.hitH * 0.7 - (pl.pos.y + 2), f.g.position.z - pl.pos.z); const dd = tmp2.length(); tmp2.normalize(); const dot = tmp2.dot(tmp); if (dot > bd && dd < 70) { bd = dot; bf = f; } } if (bf) { tmp2.set(bf.g.position.x - pl.pos.x, bf.g.position.y + bf.hitH * 0.7 - (pl.pos.y + 2) + 0.5 * 20 * Math.pow(Math.hypot(bf.g.position.x - pl.pos.x, bf.g.position.z - pl.pos.z) / 36, 2), bf.g.position.z - pl.pos.z).normalize(); tmp.lerp(tmp2, 0.7).normalize(); } } const o = pl.pos.clone(); o.y += 2.0; o.addScaledVector(tmp, 0.9); throwBall('p', o, tmp, 36, 1); ammo--; throwCd = 0.28; w.sfx('throw', 1 + Math.random() * 0.2);
+      w.aimDir(tmp); tmp.y += 0.07; tmp.normalize(); if (w.touch) { let bd = 0.965, bf: Foe | null = null; for (const f of foes) { tmp2.set(f.g.position.x - pl.pos.x, f.g.position.y + f.hitH * 0.7 - (pl.pos.y + 2), f.g.position.z - pl.pos.z); const dd = tmp2.length(); tmp2.normalize(); const dot = tmp2.dot(tmp); if (dot > bd && dd < 70) { bd = dot; bf = f; } } if (bf) { tmp2.set(bf.g.position.x - pl.pos.x, bf.g.position.y + bf.hitH * 0.7 - (pl.pos.y + 2) + 0.5 * 20 * Math.pow(Math.hypot(bf.g.position.x - pl.pos.x, bf.g.position.z - pl.pos.z) / 36, 2), bf.g.position.z - pl.pos.z).normalize(); tmp.lerp(tmp2, 0.7).normalize(); } } const o = pl.pos.clone(); o.y += 2.0; o.addScaledVector(tmp, 0.9); throwBall('p', o, tmp, 36, 1); ammo--; thrown++; throwCd = 0.28; w.sfx('throw', 1 + Math.random() * 0.2);
       const arm = pl.body.userData.armR as THREE.Object3D | undefined; if (arm) arm.rotation.z = -2.4;
     } else if (w.click(0) && ammo <= 0) { w.sfx('error'); w.toast('Out of snowballs — find a glowing snow pile', 1200); }
     const arm = pl.body.userData.armR as THREE.Object3D | undefined; pl.body.userData.armBusy = throwCd > 0.1; if (arm && throwCd > 0.1) arm.rotation.z += (-1.0 - arm.rotation.z) * Math.min(1, dt * 9);
@@ -110,11 +118,11 @@ export function smash3d(): Mode3D {
       const b = balls[i]; b.v.y -= 20 * dt; b.m.position.addScaledVector(b.v, dt); b.life -= dt; const p = b.m.position; let dead = b.life <= 0;
       if (!dead && (p.y < w.height(p.x, p.z) + 0.1 || w.inObstacle(p.x, p.z, p.y, 0.2))) { dead = true; w.burst(p, 0xffffff, 6, 3); if (b.big) { aoe(p, 7, b.dmg); } }
       if (!dead && b.own === 'p') for (const f of foes) { const c = f.g.position; if (Math.abs(p.y - (c.y + f.hitH * 0.6)) < f.hitH * 0.7 && Math.hypot(p.x - c.x, p.z - c.z) < f.r + 0.35) { if (b.big) aoe(p, 7, b.dmg); else dmgFoe(f, b.dmg, p.clone()); w.e.shake(0.1); dead = true; break; } }
-      if (!dead && b.own === 'e' && inv <= 0 && Math.abs(p.y - (pl.pos.y + 1.3)) < 1.5 && Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) < 0.9) { hp -= b.dmg; inv = 0.5; dead = true; w.burst(p, 0xff6a6a, 12, 5); w.sfx('hurt'); w.e.shake(0.5); flash(); if (hp <= 0) { lose(); return; } }
+      if (!dead && b.own === 'e' && inv <= 0 && Math.abs(p.y - (pl.pos.y + 1.3)) < 1.5 && Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) < 0.9) { hp -= b.dmg * w.dm; inv = 0.5; dead = true; w.burst(p, 0xff6a6a, 12, 5); w.sfx('hurt'); w.e.shake(0.5); flash(); if (hp <= 0) { lose(); return; } }
       if (dead) { w.scene.remove(b.m); balls.splice(i, 1); }
     }
-    cast.update(dt, pl.pos, pl.vel);
-    w.setHud(hud() + cast.hud());
+    cast.update(dt, pl.pos, pl.vel); guide.update(dt, pl.pos);
+    w.setHud(hud() + cast.hud() + guide.html());
   }
   function aoe(p: THREE.Vector3, r: number, d: number) { w.burst(p, 0xaad4ff, 50, 14, 6); w.sfx('boom'); w.e.shake(0.6); for (const f of foes.slice()) if (Math.hypot(f.g.position.x - p.x, f.g.position.z - p.z) < r + f.r) dmgFoe(f, d, f.g.position.clone().setY(f.g.position.y + 1.5)); }
   function flash() { const o = document.createElement('div'); o.style.cssText = 'position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(255,40,40,.55));transition:opacity .5s;opacity:1;pointer-events:none'; w.root.appendChild(o); requestAnimationFrame(() => (o.style.opacity = '0')); setTimeout(() => o.remove(), 600); }

@@ -474,6 +474,7 @@ const def: GameDef = {
   ],
   controls: ['WASD / arrows: move', 'Mouse: aim, click: throw (hold to charge)', 'Space / right-click: build wall', '1-9, wheel or K: switch snowball', 'Esc / P: pause'],
   campaignLevels: 10,
+  goal: (i) => (BOSSES[i] ? 'Survive every wave, then defeat the boss.' : 'Smash every snowman. Watch your hearts and snow.'),
   levelName: (i) => NAMES[i], levelIntro: (i) => INTROS[i], levelMinutes: (i) => 3.2 + (i >= 5 ? 1.6 : 0.8) + (BOSSES[i] ? 1.2 : 0),
   shop, createLevel: (c) => new Level(c),
   emblem(g, x, y, t) { drawSnowman(g, x, y + 80, 2.8, { hat: 'top', hatColor: pal.ink, scarf: pal.good, accent: '#fff', mood: 'grin', armAngle: 1 + Math.sin(t * 3) * 0.3, tilt: Math.sin(t * 2) * 0.03 }); void sky; },

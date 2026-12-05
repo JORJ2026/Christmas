@@ -486,6 +486,7 @@ const def: GameDef = {
   ],
   controls: ['Arrows / WASD: run', 'Space or Up: jump (again in air: double jump)', 'Hold jump while falling: glide', 'Down while running: slide', 'Stomp enemies from above', 'Esc / P: pause'],
   campaignLevels: 48, levelName: lvName,
+  goal: (i) => (i % 8 === 7 ? 'Dodge the boss, wait until it is dazed, then stomp its head.' : 'Reach the goal on the right. Collect gifts for stars.'),
   levelIntro: (i) => (i % 8 === 7 ? `Boss fight! ${WORLDS[Math.floor(i / 8)].boss} blocks the way. Wait until it is dazed, then stomp its head.` : `${WORLDS[Math.floor(i / 8)].blurb} Collect at least 80% of the gifts for a bonus star, and beat the par time for another.`),
   levelMinutes: (i) => (i % 8 === 7 ? 2.2 : 1.1) + Math.floor(i / 8) * 0.05,
   shop, createLevel: (c) => new Run(c),

@@ -404,6 +404,7 @@ const def: GameDef = {
   controls: ['Click tower button (or 1-8), then click a tile', 'Click a tower to upgrade or sell', 'Right-click: move hero', 'Q / R / E: hero abilities', 'Space: next wave · K/Shift: 2x speed', 'Esc / P: pause'],
   campaignLevels: 5, bonusLevels: 1,
   levelName: (i) => NAMES[i],
+  goal: (i) => (i < 5 ? 'Build towers beside the road. Stop gremlins reaching the Workshop.' : 'Survive as many waves as you can.'),
   levelIntro: (i) => (i < 5 ? MAPS[i].blurb + ' Survive six waves.' : 'Endless mode. Gremlins keep coming and keep growing. How many waves can you survive?'),
   levelMinutes: (i) => (i < 5 ? 9.5 : 10),
   shop, createLevel: (c) => new Run(c),
