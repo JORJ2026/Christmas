@@ -5,6 +5,7 @@ import { isCoarse, isMobile } from '../engine/device';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 export type GfxLevel = 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
@@ -446,8 +447,13 @@ export class World {
   };
   /** Hand-made, storybook feel: matte felt-like materials, warm tones, soft vignette and grain. */
   cozy() {
-    const seen = new Set<THREE.Material>();
+    const seen = new Set<THREE.Material>(), soft = new Map<string, THREE.BufferGeometry>();
     this.scene.traverse((o) => {
+      const me = o as THREE.Mesh;
+      if (me.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && me.geometry instanceof THREE.BoxGeometry) { // chunkier, softer edges: bevel every box
+        const p = me.geometry.parameters, mn = Math.min(p.width, p.height, p.depth);
+        if (mn > 0.04 && Math.max(p.width, p.height, p.depth) < 40) { const k = `${p.width}|${p.height}|${p.depth}`; let g = soft.get(k); if (!g) { g = new RoundedBoxGeometry(p.width, p.height, p.depth, 2, Math.min(mn * 0.22, 0.25)); soft.set(k, g); } me.geometry = g; }
+      }
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) {
         if (seen.has(mat)) continue; seen.add(mat);

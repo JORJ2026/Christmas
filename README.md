@@ -107,3 +107,5 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 ## Adventures (advent calendar)
 
 `public/adventures/index.html` is **Adventures**, a 3D advent-calendar cabinet by the fire with 20 drawers that unlock December 5 to 24. Each drawer links to a game; drawer 1 opens Frostbound. It is a single self-contained HTML file, copied as-is into the build, and is served at https://jackrose2029.github.io/OneShotA/adventures/.
+### v2.3.2
+- Box-shaped parts in 3D scenes get bevelled edges.
