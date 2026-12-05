@@ -171,7 +171,7 @@ export class GameShell implements Scene {
         const cols = Math.min(8, Math.max(5, Math.ceil(Math.sqrt(this.totalLevels * 1.6))));
         const bw = Math.min(140, (W - 120 - (cols - 1) * 14) / cols), bh = 84;
         const rows = Math.ceil(this.totalLevels / cols);
-        const bh2 = rows > 6 ? 60 : bh;
+        const bh2 = rows > 4 ? 58 : bh;
         for (let i = 0; i < this.totalLevels; i++) {
           const c = i % cols, r = Math.floor(i / cols);
           const x = 60 + c * (bw + 14), y = 120 + r * (bh2 + 12);
