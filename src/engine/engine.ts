@@ -93,7 +93,7 @@ export class Engine {
         this.render();
         this.errStreak = 0;
       } catch (err) {
-        this.acc = 0; this.g.restore(); this.errStreak++; if (this.errStreak < 4) console.error('frame error', err);
+        this.acc = 0; this.g.restore(); this.errStreak++; if (this.errStreak < 4) console.error('frame error', err); if (this.errStreak > 3) { const g2 = this.g; g2.setTransform(1, 0, 0, 1, 0, 0); g2.fillStyle = 'rgba(40,0,10,.95)'; g2.fillRect(0, 0, W, H); g2.fillStyle = '#fff'; g2.font = 'bold 30px system-ui'; g2.textAlign = 'center'; g2.fillText('Something went wrong in this scene.', W / 2, H / 2 - 20); g2.font = '16px monospace'; g2.fillText(String((err as Error)?.message ?? err).slice(0, 110), W / 2, H / 2 + 20); g2.font = '18px system-ui'; g2.fillText('Reload the page. Your progress is saved.', W / 2, H / 2 + 56); }
       }
       this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
     };

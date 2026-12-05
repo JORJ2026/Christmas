@@ -26,6 +26,18 @@
 </head>
 <body>
 <div id="app"></div>
+<div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cfe3ff;font:20px system-ui;text-align:center;padding:2em;z-index:9">
+  <div style="font-size:42px;font-weight:700;color:#fff">FROSTBOUND</div><div id="bootmsg" style="margin-top:12px">Loading…</div><pre id="booterr" style="margin-top:16px;color:#ff9aa8;font-size:14px;max-width:90vw;white-space:pre-wrap;text-align:left"></pre>
+</div>
+<script>
+  (function () {
+    var errs = [];
+    function show(m) { errs.push(m); var e = document.getElementById('booterr'); if (e) e.textContent = errs.slice(-4).join('\n'); var b = document.getElementById('boot'); if (b && window.__fbReady) { b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9;background:rgba(40,0,10,.92);color:#ffd0d8;font:13px monospace;padding:8px;text-align:left'; } }
+    window.addEventListener('error', function (e) { show('Error: ' + (e.message || e.target && e.target.src || 'unknown')); }, true);
+    window.addEventListener('unhandledrejection', function (e) { show('Promise error: ' + (e.reason && e.reason.message || e.reason)); });
+    setTimeout(function () { var b = document.getElementById('boot'); if (b && !window.__fbReady) { document.getElementById('bootmsg').textContent = 'The game did not start. Try a hard refresh (Ctrl+Shift+R). If it keeps failing, send the red text below to the developer.'; } }, 5000);
+  })();
+</script>
 <noscript>Frostbound needs JavaScript enabled.</noscript>
 <script type="module" src="/src/main.ts"></script>
 </body>

@@ -143,6 +143,7 @@ function boot() {
   const hub = new Hub(engine);
   engine.setScene(hub);
   engine.start();
+  (window as any).__fbReady = true; document.getElementById('boot')?.remove();
   const h = location.hash.replace('#', '');
   if (GAMES.some((g) => g.id === h)) void hub.open(h);
   window.addEventListener('hashchange', () => { const n = location.hash.replace('#', ''); if (GAMES.some((g) => g.id === n)) void hub.open(n); });
