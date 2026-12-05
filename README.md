@@ -10,7 +10,7 @@ Five original, snowman-starring Christmas games in the browser, built with TypeS
 | **Elf Defense** | Tower defense, 30 waves plus endless mode |
 | **Midnight Sleigh** | Roguelite sleigh shooter |
 
-**Play:** https://jackrose2029.github.io/OneShotA/ once GitHub Pages is enabled (repo Settings > Pages > Source: GitHub Actions). The `Deploy to GitHub Pages` workflow then publishes every push to `main`.
+**Play:** https://jackrose2029.github.io/Christmas/ once GitHub Pages is enabled (repo Settings > Pages > Source: GitHub Actions). The `Deploy to GitHub Pages` workflow then publishes every push to `main`.
 
 ## Hover previews
 
@@ -106,6 +106,9 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 
 ## Adventures (advent calendar)
 
-`public/adventures/index.html` is **Adventures**, a 3D advent-calendar cabinet by the fire with 20 drawers that unlock December 5 to 24. Each drawer links to a game; drawer 1 opens Frostbound. It is a single self-contained HTML file, copied as-is into the build, and is served at https://jackrose2029.github.io/OneShotA/adventures/.
+`public/adventures/index.html` is **Adventures**, a 3D advent-calendar cabinet by the fire with 20 drawers that unlock December 5 to 24. Each drawer links to a game; drawer 1 opens Frostbound. It is a single self-contained HTML file, copied as-is into the build, and is served at https://jackrose2029.github.io/Christmas/adventures/.
 ### v2.3.2
 - Box-shaped parts in 3D scenes get bevelled edges.
+
+## Site layout
+The advent calendar is the site root (`/`) and Frostbound is drawer 1 at `/frostbound/`. `scripts/pages.mjs` rearranges `dist/` after the build in the deploy workflow. Local `npm run dev` / `preview` still serve the game at the root.
