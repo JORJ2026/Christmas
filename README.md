@@ -128,3 +128,6 @@ The advent calendar is the site root (`/`) and Frostbound is drawer 1 at `/frost
 
 ### v2.4.4
 - Calendar day 4: Frostbite Frenzy.
+
+### v2.4.5
+- Calendar day 5: 'Tis the Season.
