@@ -62,7 +62,7 @@ interface Wall { x: number; y: number; w: number; h: number; hp: number; max: nu
 
 let uid = 1;
 class Level implements LevelRun {
-  state: 'playing' | 'won' | 'lost' = 'playing'; coins = 0; stars = 0; summary: string[] = [];
+  state: 'playing' | 'won' | 'lost' = 'playing'; coins = 0; stars = 0; summary: string[] = []; bloom = 0.06; gg!: CanvasRenderingContext2D;
   e: Engine; c: LevelCtx; rng: () => number;
   px = W / 2; py = H / 2 + 60; pvx = 0; pvy = 0; hp: number; maxHp: number; snow = 100; hurtT = 0; throwCd = 0; charge = 0; face = 1; aimA = 0;
   balls: Ball[] = []; enemies: Enemy[] = []; walls: Wall[] = []; obst: { x: number; y: number; r: number; kind: 'tree' | 'rock' }[] = []; ice: { x: number; y: number; r: number }[] = []; piles: { x: number; y: number; t: number; heart?: boolean }[] = []; foot: { x: number; y: number; t: number }[] = []; footT = 0; pileT = 0; waveDmg = 0; lastAmmo = 0; chargeSnd = 0;
@@ -100,12 +100,17 @@ class Level implements LevelRun {
     for (let i = 0; i < 3; i++) this.piles.push({ x: rr(r, 60, W - 60), y: rr(r, 120, H - 60), t: 0 });
   }
   makeGround() {
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!;
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#dbe9ff'); gr.addColorStop(1, '#f1f7ff'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!; this.gg = g;
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#b9cbee'); gr.addColorStop(0.5, '#dbe7fb'); gr.addColorStop(1, '#c8d9f3'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
     const r = mulberry32(this.c.seed);
-    g.fillStyle = 'rgba(150,180,230,.18)'; for (let i = 0; i < 220; i++) { g.beginPath(); g.ellipse(r() * W, r() * H, 8 + r() * 30, 3 + r() * 8, 0, 0, TAU); g.fill(); }
-    for (const ic of this.ice) { const rg = g.createRadialGradient(ic.x, ic.y, 5, ic.x, ic.y, ic.r); rg.addColorStop(0, 'rgba(140,210,255,.7)'); rg.addColorStop(1, 'rgba(140,210,255,0)'); g.fillStyle = rg; g.beginPath(); g.arc(ic.x, ic.y, ic.r, 0, TAU); g.fill(); }
-    g.strokeStyle = '#7c9bd6'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10);
+    // soft drifts: alternating light and shadow lobes
+    for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, rx = 40 + r() * 140, ry = 14 + r() * 40, light = r() < 0.5; const dg = g.createRadialGradient(x, y, 2, x, y, rx); dg.addColorStop(0, light ? 'rgba(255,255,255,.55)' : 'rgba(120,150,210,.28)'); dg.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = dg; g.beginPath(); g.arc(x, y, rx, 0, TAU); g.fill(); g.restore(); }
+    for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.7)' : 'rgba(110,140,200,.25)'; g.fillRect(r() * W, r() * H, 2, 1.5); }
+    for (const ic of this.ice) { const rg = g.createRadialGradient(ic.x, ic.y, 5, ic.x, ic.y, ic.r); rg.addColorStop(0, 'rgba(150,220,255,.8)'); rg.addColorStop(0.7, 'rgba(150,220,255,.35)'); rg.addColorStop(1, 'rgba(150,220,255,0)'); g.fillStyle = rg; g.beginPath(); g.arc(ic.x, ic.y, ic.r, 0, TAU); g.fill(); }
+    // wooden fence ring with snow caps
+    g.fillStyle = '#6b4a2e'; g.fillRect(0, 64, W, 8); g.fillRect(0, H - 12, W, 8); g.fillRect(0, 64, 8, H); g.fillRect(W - 8, 64, 8, H);
+    for (let x = 20; x < W; x += 70) for (const y of [68, H - 8]) { g.fillStyle = '#8a6240'; g.fillRect(x - 5, y - 14, 10, 24); g.fillStyle = '#fff'; g.fillRect(x - 6, y - 17, 12, 5); }
+    for (let y = 120; y < H - 20; y += 70) for (const x of [4, W - 4]) { g.fillStyle = '#8a6240'; g.fillRect(x - 5, y - 12, 10, 24); g.fillStyle = '#fff'; g.fillRect(x - 6, y - 15, 12, 5); }
     return cv;
   }
   nextWave() {
@@ -163,6 +168,7 @@ class Level implements LevelRun {
   }
   damageEnemy(en: Enemy, dmg: number, b: Ball | null, angle: number) {
     if (en.spawn > 0.5) return;
+    this.decal(en.x, en.y + 14, 'rgba(255,255,255,1)', 12);
     if (en.type === 'shield' && b) {
       const rel = Math.atan2(b.vy, b.vx) - (en.face > 0 ? 0 : Math.PI);
       const dd = Math.abs(Math.atan2(Math.sin(rel - Math.PI), Math.cos(rel - Math.PI)));
@@ -365,8 +371,9 @@ class Level implements LevelRun {
       }
     } else if (dist(b.x, b.y, this.px, this.py - 14) < 20 + b.r * 0.5) { b.life = 0; this.hurt(Math.ceil(b.dmg)); }
   }
+  decal(x: number, y: number, col: string, r = 10) { const g = this.gg; g.save(); g.globalAlpha = 0.35; g.fillStyle = col; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(x + rand(-r, r), y + rand(-r, r) * 0.6, rand(2, r * 0.5), rand(1.5, r * 0.35), 0, 0, TAU); g.fill(); } g.restore(); }
   impact(b: Ball) {
-    const a = b.ammo!; this.e.fx.snowPuff(b.x, b.y, 8, 4);
+    const a = b.ammo!; this.decal(b.x, b.y + 10, 'rgba(120,155,215,1)', 9); this.e.fx.snowPuff(b.x, b.y, 8, 4);
     if (a.aoe) this.explode(b.x, b.y, a.aoe, b.dmg * 0.6, true, a.color);
     if (a.nova) { this.rings.push({ x: b.x, y: b.y, r: 50, t: 0, dur: 0.3, color: a.color }); for (let i = 0; i < 8; i++) { const an = (i / 8) * TAU; this.balls.push({ x: b.x, y: b.y, vx: Math.cos(an) * 420, vy: Math.sin(an) * 420, r: 6, dmg: 0.6, ammo: { ...a, nova: false }, friendly: true, life: 0.7, bounces: 0, pierce: 0, hitIds: new Set(b.hitIds) }); } }
   }
@@ -390,7 +397,7 @@ class Level implements LevelRun {
     // y-sorted entities
     type Drawable = { y: number; f: () => void };
     const list: Drawable[] = [];
-    for (const o of this.obst) list.push({ y: o.y, f: () => { if (o.kind === 'tree') drawTree(g, o.x, o.y + 18, 1.0, true, this.c.level > 2, t); else { g.fillStyle = '#6a7da6'; g.beginPath(); g.ellipse(o.x, o.y, 30, 22, 0, 0, TAU); g.fill(); g.fillStyle = '#9fb3dc'; g.beginPath(); g.ellipse(o.x - 6, o.y - 6, 20, 12, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(o.x, o.y - 14, 22, 7, 0, 0, TAU); g.fill(); } } });
+    for (const o of this.obst) list.push({ y: o.y, f: () => { g.fillStyle = 'rgba(40,60,120,.22)'; g.beginPath(); g.ellipse(o.x + 26, o.y + 18, 46, 12, -0.15, 0, TAU); g.fill(); if (o.kind === 'tree') drawTree(g, o.x, o.y + 18, 1.0, true, this.c.level > 2, t); else { g.fillStyle = '#6a7da6'; g.beginPath(); g.ellipse(o.x, o.y, 30, 22, 0, 0, TAU); g.fill(); g.fillStyle = '#9fb3dc'; g.beginPath(); g.ellipse(o.x - 6, o.y - 6, 20, 12, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(o.x, o.y - 14, 22, 7, 0, 0, TAU); g.fill(); } } });
     for (const w of this.walls) list.push({ y: w.y, f: () => { const k = w.hp / w.max; g.fillStyle = '#d6e8ff'; rrect(g, w.x - w.w / 2, w.y - w.h / 2, w.w, w.h, 8); g.fill(); g.strokeStyle = k > 0.5 ? '#9fc3f0' : pal.bad; g.lineWidth = 3; rrect(g, w.x - w.w / 2, w.y - w.h / 2, w.w, w.h, 8); g.stroke(); g.fillStyle = '#fff'; g.fillRect(w.x - w.w / 2 + 4, w.y - w.h / 2 + 3, w.w - 8, 5); } });
     for (const en of this.enemies) list.push({ y: en.y, f: () => this.drawEnemy(g, en) });
     list.push({ y: this.py, f: () => this.drawPlayer(g) });
@@ -398,12 +405,14 @@ class Level implements LevelRun {
     for (const b of this.balls) {
       if (b.lob) { g.fillStyle = '#ffd0c0'; g.beginPath(); g.arc(b.x, b.y, 11, 0, TAU); g.fill(); g.strokeStyle = pal.bad; g.lineWidth = 2; g.stroke(); continue; }
       g.fillStyle = 'rgba(10,20,60,.2)'; g.beginPath(); g.ellipse(b.x, b.y + 12, b.r, b.r * 0.4, 0, 0, TAU); g.fill();
+      { const hg = g.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r * 3); const hc = b.friendly ? '120,240,220' : '255,90,90'; hg.addColorStop(0, `rgba(${hc},.5)`); hg.addColorStop(1, `rgba(${hc},0)`); g.fillStyle = hg; g.fillRect(b.x - b.r * 3, b.y - b.r * 3, b.r * 6, b.r * 6); }
       g.fillStyle = b.friendly ? (b.ammo?.color ?? '#fff') : '#ffc9c0'; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill();
       g.strokeStyle = b.friendly ? pal.good : pal.bad; g.lineWidth = 2.5; g.stroke();
       if (!b.friendly) { g.fillStyle = pal.bad; g.beginPath(); g.moveTo(b.x, b.y - 4); g.lineTo(b.x + 4, b.y); g.lineTo(b.x, b.y + 4); g.lineTo(b.x - 4, b.y); g.fill(); }
     }
     for (const r of this.rings) { g.strokeStyle = r.color; g.globalAlpha = 1 - r.t / r.dur; g.lineWidth = 6; g.beginPath(); g.arc(r.x, r.y, r.r * (r.t / r.dur), 0, TAU); g.stroke(); g.globalAlpha = 1; }
     e.fx.draw(g);
+    { const lg = g.createRadialGradient(this.px, this.py - 20, 90, this.px, this.py - 20, 640); lg.addColorStop(0, 'rgba(255,214,150,.10)'); lg.addColorStop(0.35, 'rgba(30,45,110,0)'); lg.addColorStop(1, 'rgba(18,28,90,.42)'); g.fillStyle = lg; g.fillRect(0, 0, W, H); }
     e.snow.draw(g, 40);
     this.drawHud(g);
   }

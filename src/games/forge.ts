@@ -1,6 +1,6 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, dist, mulberry32, rr, ri, pick, ease, Rng } from '../engine/util';
-import { pal, sphere, drawHat, drawSnowman, rrect, sky, drawTree } from '../engine/gfx';
+import { pal, sphere, drawHat, drawSnowman, rrect, sky, drawTree, village, stringLights } from '../engine/gfx';
 import { text, panel, bar, wrap, Ui, stars } from '../engine/ui';
 import { save } from '../engine/save';
 import type { Engine } from '../engine/engine';
@@ -148,7 +148,7 @@ class Level implements LevelRun {
   grid: Cell[] = []; bx = W / 2; by = H / 2 + 30; br = 14; ballT = 0; rolled: number[] = []; rollDist = 0; lastX = 0; lastY = 0; ballSnd = 0;
   tray: { r: number; placed: boolean; x: number; y: number }[] = []; drag = -1; stack: number[] = []; stab: number[] = []; wob = 0; wobT = 0; msg = ''; msgT = 0;
   dress: Dress = {}; tab: Slot = 'hat'; judge = { size: 0, stab: 0, req: 0, creat: 0, total: 0, lines: [] as string[] }; judgeT = 0;
-  placedIdx: number[] = []; gallery: Gal[] = []; parX = -200; parT = 0; confetti = false; hint = '';
+  gridCv: HTMLCanvasElement | null = null; bloom = 0.12; placedIdx: number[] = []; gallery: Gal[] = []; parX = -200; parT = 0; confetti = false; hint = '';
   constructor(c: LevelCtx) {
     this.c = c; this.e = c.engine; this.rng = mulberry32(c.seed + 99);
     this.commissions = c.level === 7 ? 4 : 3;
@@ -273,7 +273,9 @@ class Level implements LevelRun {
     if (this.phase === 'roll') this.drawRoll(g);
     else {
       sky(g, 'forge', '#0f1f4a', '#355aa6', t);
-      g.fillStyle = '#eaf3ff'; g.fillRect(0, H - 120, W, 120);
+      village(g, H - 130, t, 21, 1.2);
+      stringLights(g, t, 70, 1);
+      { const fg = g.createLinearGradient(0, H - 130, 0, H); fg.addColorStop(0, '#f2f8ff'); fg.addColorStop(1, '#b9cff0'); g.fillStyle = fg; g.fillRect(0, H - 120, W, 120); }
       for (let i = 0; i < 9; i++) drawTree(g, 80 + i * 150, H - 120 + (i % 2) * 14, 0.9 + (i % 3) * 0.2, true, true, t);
       g.fillStyle = '#f7fbff'; g.fillRect(0, H - 100, W, 100);
       if (this.phase === 'stack') this.drawStack(g); else if (this.phase === 'dress') this.drawDress(g); else if (this.phase === 'judge') this.drawJudge(g); else this.drawParade(g);
@@ -291,10 +293,11 @@ class Level implements LevelRun {
   drawRoll(g: CanvasRenderingContext2D) {
     g.fillStyle = '#c9d6ea'; g.fillRect(0, 0, W, H);
     const col = { powder: '#f4f9ff', packed: '#dfe9f7', slush: '#c3cbd8', ice: '#aee3ff' };
-    for (let y = 0; y < GY; y++) for (let x = 0; x < GX; x++) {
-      const c = this.grid[y * GX + x]; g.fillStyle = c.amt < 0.25 ? '#8b9a86' : col[c.kind]; if (c.amt >= 0.25 && c.amt < 1) g.globalAlpha = 0.6 + c.amt * 0.4; g.fillRect(x * CELL, 70 + y * CELL, CELL - 1, CELL - 1); g.globalAlpha = 1;
-      if (c.kind === 'ice' && c.amt > 0.5) { g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x * CELL + 6, 70 + y * CELL + 6, 10, 4); }
-    }
+    if (!this.gridCv) { this.gridCv = document.createElement('canvas'); this.gridCv.width = GX; this.gridCv.height = GY; }
+    { const gc = this.gridCv.getContext('2d')!, img = gc.createImageData(GX, GY), rgb = { powder: [236, 244, 255], packed: [208, 223, 245], slush: [180, 194, 216], ice: [140, 212, 250] };
+      for (let k = 0; k < this.grid.length; k++) { const c = this.grid[k], b = rgb[c.kind], d = 1 - clamp(c.amt * 3, 0, 1), o = k * 4; img.data[o] = b[0] + (120 - b[0]) * d; img.data[o + 1] = b[1] + (138 - b[1]) * d; img.data[o + 2] = b[2] + (112 - b[2]) * d; img.data[o + 3] = 255; }
+      gc.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(this.gridCv, 0, 70, W, GY * CELL); }
+    for (let y = 0; y < GY; y++) for (let x = 0; x < GX; x++) { const c = this.grid[y * GX + x]; if (c.kind === 'ice' && c.amt > 0.5 && (x * 7 + y * 3) % 3 === 0) { g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x * CELL + 8, 70 + y * CELL + 10, 12, 3); } else if (c.amt > 0.6 && (x * 13 + y * 7) % 5 === 0) { g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x * CELL + 14, 70 + y * CELL + 18, 2, 2); } }
     // legend
     text(g, 'Snow types:', 20, H - 18, 14, '#223', 'left', true);
     ([['powder', 'Powder'], ['packed', 'Packed'], ['slush', 'Slush (fast)'], ['ice', 'Ice (slow)']] as const).forEach(([k, n], i) => { g.fillStyle = col[k]; g.fillRect(120 + i * 130, H - 32, 18, 18); g.strokeStyle = '#223'; g.strokeRect(120 + i * 130, H - 32, 18, 18); text(g, n, 144 + i * 130, H - 18, 14, '#223'); });
@@ -304,7 +307,7 @@ class Level implements LevelRun {
     { const [lo2, hi2] = CLASSES[this.cls()], ctr = (lo2 + hi2) / 2; g.setLineDash([6, 6]); g.strokeStyle = this.br >= lo2 && this.br <= hi2 ? pal.good : 'rgba(30,40,80,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(this.bx, this.by, ctr, 0, TAU); g.stroke(); g.setLineDash([]); }
     { const mx2 = this.e.input.mx, my2 = this.e.input.my; if (my2 > 70) { const cell = this.grid[clamp(Math.floor((my2 - 70) / CELL), 0, GY - 1) * GX + clamp(Math.floor(mx2 / CELL), 0, GX - 1)]; const nm = ({ powder: 'Powder: grows well', packed: 'Packed: steady', slush: 'Slush: grows fast', ice: 'Ice: barely grows' } as Record<string, string>)[cell.kind] + (cell.amt < 0.25 ? ' (used up!)' : ''); text(g, nm, mx2 + 14, my2 - 8, 13, '#223', 'left', true); } }
     // band meter
-    const c = this.cls(), [lo, hi] = CLASSES[c], mx = W / 2 - 220, my = 78;
+    const c = this.cls(), [lo, hi] = CLASSES[c], mx = W / 2 - 220, my = 96;
     panel(g, mx - 14, my - 6, 468, 52, 0.85);
     const toX = (r: number) => mx + ((r - 10) / 60) * 440;
     g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(mx, my + 20, 440, 10); g.fillStyle = pal.good; g.fillRect(toX(lo), my + 14, toX(hi) - toX(lo), 22);

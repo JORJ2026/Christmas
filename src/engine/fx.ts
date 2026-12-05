@@ -42,6 +42,7 @@ export class FX {
     for (const p of this.parts) {
       const t = p.life / p.max;
       g.globalAlpha = p.fade ? 1 - t * t : 1;
+      g.globalCompositeOperation = p.shape === 'star' ? 'lighter' : 'source-over';
       g.fillStyle = p.color;
       const s = p.shrink ? p.size * (1 - t * 0.6) : p.size;
       if (p.shape === 'circle' || p.shape === 'snow') { g.beginPath(); g.arc(p.x, p.y, s, 0, TAU); g.fill(); }
@@ -52,7 +53,7 @@ export class FX {
         g.closePath(); g.fill(); g.restore();
       }
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     g.textAlign = 'center';
     for (const p of this.popups) {
       g.globalAlpha = clamp(1 - p.life, 0, 1); g.font = `bold ${p.size}px system-ui, sans-serif`;

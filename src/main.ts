@@ -1,7 +1,7 @@
 import { Engine, Scene } from './engine/engine';
 import { GameShell, GameDef, loadProfile } from './engine/shell';
 import { W, H, fmtTime } from './engine/util';
-import { pal, sky, drawSnowman, drawTree } from './engine/gfx';
+import { pal, sky, drawSnowman, drawTree, village, stringLights } from './engine/gfx';
 import { Ui, text, panel, stars, wrap } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
 import { saveSettings, save } from './engine/save';
@@ -70,12 +70,14 @@ class Hub implements Scene {
   draw(g: CanvasRenderingContext2D) {
     const e = this.e; this.ui.begin();
     sky(g, 'hub', pal.night, '#27407f', this.t);
-    g.fillStyle = pal.snow; g.beginPath(); g.moveTo(0, H);
+    village(g, H - 100, this.t, 11, 1.1);
+    const hl = g.createLinearGradient(0, H - 110, 0, H); hl.addColorStop(0, '#f4f9ff'); hl.addColorStop(1, '#b6cdee'); g.fillStyle = hl; g.beginPath(); g.moveTo(0, H);
     for (let x = 0; x <= W; x += 40) g.lineTo(x, H - 70 + Math.sin(x * 0.01) * 16);
     g.lineTo(W, H); g.fill();
+    stringLights(g, this.t, 8, 2);
     for (let i = 0; i < 8; i++) drawTree(g, 60 + i * 175, H - 60 + (i % 2) * 12, 1 + (i % 3) * 0.2, true, true, this.t);
     e.snow.draw(g, e.settings.quality === 'low' ? 40 : undefined);
-    text(g, 'FROSTBOUND', W / 2, 92, 72, '#fff', 'center', true, true);
+    g.save(); g.shadowColor = 'rgba(160,210,255,.9)'; g.shadowBlur = 28; text(g, 'FROSTBOUND', W / 2, 98, 74, '#fff', 'center', true, true); g.restore();
     let totalStars = 0; for (const gm of GAMES) totalStars += loadProfile(gm.id, META[gm.id].levels).stars.reduce((a, b) => a + b, 0);
     text(g, `Five Christmas games starring a very determined snowman  ·  ★ ${totalStars} collected`, W / 2, 130, 22, pal.ice, 'center');
     for (let i = 0; i < 7; i++) { const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + i * 1.7); g.globalAlpha = tw; g.fillStyle = pal.gold; g.beginPath(); g.arc(W / 2 - 300 + i * 100 + Math.sin(i) * 20, 40 + Math.cos(i * 2) * 14, 2 + tw * 2, 0, 6.3); g.fill(); } g.globalAlpha = 1;

@@ -21,13 +21,16 @@ export function wrap(g: CanvasRenderingContext2D, s: string, x: number, y: numbe
 }
 
 export function panel(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, alpha = 0.85) {
-  g.fillStyle = `rgba(12,24,64,${alpha})`; rrect(g, x, y, w, h, 14); g.fill();
-  g.strokeStyle = 'rgba(168,216,255,.45)'; g.lineWidth = 2; rrect(g, x, y, w, h, 14); g.stroke();
+  g.save(); g.shadowColor = 'rgba(0,0,10,.45)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgba(30,50,108,${alpha})`); gr.addColorStop(1, `rgba(12,22,62,${alpha})`);
+  g.fillStyle = gr; rrect(g, x, y, w, h, 14); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(168,216,255,.5)'; g.lineWidth = 2; rrect(g, x, y, w, h, 14); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1; rrect(g, x + 3, y + 3, w - 6, h - 6, 11); g.stroke();
 }
 
 export function bar(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, v: number, color: string, bg = 'rgba(0,0,0,.45)') {
   g.fillStyle = bg; rrect(g, x, y, w, h, h / 2); g.fill();
-  if (v > 0) { g.fillStyle = color; rrect(g, x + 1, y + 1, Math.max(h - 2, (w - 2) * Math.min(1, v)), h - 2, (h - 2) / 2); g.fill(); }
+  if (v > 0) { const fw = Math.max(h - 2, (w - 2) * Math.min(1, v)); g.fillStyle = color; rrect(g, x + 1, y + 1, fw, h - 2, (h - 2) / 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; rrect(g, x + 2, y + 2, fw - 2, Math.max(1, (h - 4) * 0.4), 3); g.fill(); }
 }
 
 export function hearts(g: CanvasRenderingContext2D, x: number, y: number, n: number, max: number) {
@@ -48,8 +51,12 @@ export class Ui {
     const en = o.enabled !== false;
     const hov = en && e.input.mx >= x && e.input.mx <= x + w && e.input.my >= y && e.input.my <= y + h;
     this.btns.push({ id, x, y, w, h, enabled: en }); if (hov) e.hoverNow = true;
-    g.fillStyle = !en ? '#2a3350' : hov ? '#4a74e0' : o.color ?? '#2d4aa8';
-    rrect(g, x, y, w, h, 12); g.fill();
+    const base = !en ? '#2a3350' : hov ? '#4a74e0' : o.color ?? '#2d4aa8';
+    g.save(); if (hov) { g.shadowColor = pal.gold; g.shadowBlur = 16; } else { g.shadowColor = 'rgba(0,0,10,.4)'; g.shadowBlur = 8; g.shadowOffsetY = 3; }
+    const bg = g.createLinearGradient(0, y, 0, y + h); bg.addColorStop(0, base); bg.addColorStop(1, 'rgba(8,14,40,.55)');
+    g.fillStyle = base; rrect(g, x, y, w, h, 12); g.fill(); g.restore();
+    g.fillStyle = bg; rrect(g, x, y, w, h, 12); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.14)'; rrect(g, x + 3, y + 3, w - 6, h * 0.4, 9); g.fill();
     g.strokeStyle = hov ? pal.gold : 'rgba(168,216,255,.5)'; g.lineWidth = hov ? 3 : 2; rrect(g, x, y, w, h, 12); g.stroke();
     text(g, label, x + w / 2, y + h / 2 + (o.sub ? -2 : (o.size ?? 22) * 0.35), o.size ?? 22, en ? '#fff' : '#7d88a8', 'center', true);
     if (o.sub) text(g, o.sub, x + w / 2, y + h / 2 + 18, 14, en ? pal.gold : '#7d88a8', 'center');

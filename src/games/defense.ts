@@ -49,6 +49,7 @@ class Run implements LevelRun {
   state: 'playing' | 'won' | 'lost' = 'playing'; coins = 0; stars = 0; summary: string[] = [];
   e: Engine; c: LevelCtx; ui = new Ui(); rng: Rng; map: typeof MAPS[number]; endless: boolean;
   pts: { x: number; y: number }[] = []; cum: number[] = []; total = 0; pathCells = new Set<string>(); decor: { cx: number; cy: number; k: number }[] = [];
+  bgCv!: HTMLCanvasElement; bloom = 0.08;
   ens: En[] = []; tws: Tw[] = []; pjs: Pj[] = []; gds: Gd[] = []; fxl: { x1: number; y1: number; x2: number; y2: number; t: number; col: string }[] = []; rings: { x: number; y: number; r: number; t: number; col: string }[] = [];
   gold: number; lives: number; maxLives: number; wave = 0; waves: number; phase: 'prep' | 'spawn' | 'clear' = 'prep'; timer = 12; queue: { t: number; type: ET; hpm: number }[] = []; qt = 0; time = 0; speed = 1; kills = 0; leaked = 0;
   place: TKey | null = null; sel: Tw | null = null; hero = { x: 0, y: 0, tx: 0, ty: 0, cd: 0, cds: [0, 0, 0] }; hint = ''; hintT = 0; g0: number; sellMul: number; heroMul: number; msg = ''; msgT = 0; bossAlive = false; pending: { t: number; type: ET; hpm: number }[] | null = null; qTotal = 1; flash = 0; auto = false; heroBase = 1; seen = new Set<ET>(); hoverEn: En | null = null;
@@ -58,7 +59,7 @@ class Run implements LevelRun {
     const o = c.profile.owned; this.gold = Math.round((260 + c.level * 40) * (1 + (o.gold ?? 0) * 0.15)) * (c.diff === 0 ? 1.3 : c.diff === 2 ? 0.85 : 1); this.gold = Math.round(this.gold);
     this.maxLives = Math.round((20 + (o.lives ?? 0) * 3) * (c.diff === 0 ? 1.5 : c.diff === 2 ? 0.6 : 1)); this.lives = this.maxLives;
     this.sellMul = 0.6 + (o.sell ?? 0) * 0.1; this.heroMul = 1 + (o.hero ?? 0) * 0.25; this.heroBase = this.heroMul;
-    this.buildPath(); this.hero.x = this.hero.tx = this.pts[0].x + 5 * CS; this.hero.y = this.hero.ty = this.pts[0].y + CS;
+    this.buildPath(); this.makeBg(); this.hero.x = this.hero.tx = this.pts[0].x + 5 * CS; this.hero.y = this.hero.ty = this.pts[0].y + CS;
     const r = this.rng; for (let i = 0; i < 26; i++) { const cx = ri(r, 0, COLS - 1), cy = ri(r, 0, ROWS - 1); if (!this.pathCells.has(`${cx},${cy}`) && !this.decor.some((d) => d.cx === cx && d.cy === cy)) this.decor.push({ cx, cy, k: r() < 0.7 ? 0 : 1 }); }
     this.hint = c.level === 0 ? 'Pick a tower in the bar below (or press 1-8), then click an empty tile to build it. Press Space to call the next wave early.' : this.map.blurb; this.hintT = 14;
     this.e.music('defense', 0.3);
@@ -68,6 +69,22 @@ class Run implements LevelRun {
     for (let i = 1; i < this.pts.length; i++) this.cum.push(this.cum[i - 1] + Math.hypot(this.pts[i].x - this.pts[i - 1].x, this.pts[i].y - this.pts[i - 1].y));
     this.total = this.cum[this.cum.length - 1];
     for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i]; for (let x = Math.min(ax, bx); x <= Math.max(ax, bx); x++) for (let y = Math.min(ay, by); y <= Math.max(ay, by); y++) this.pathCells.add(`${x},${y}`); }
+  }
+  makeBg() {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d')!; this.bgCv = cv; const r = mulberry32(this.c.seed + 5);
+    const gr = g.createLinearGradient(0, OY, 0, H); gr.addColorStop(0, '#bfd0ee'); gr.addColorStop(1, '#e4edfb'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 80; i++) { const x = r() * W, y = OY + r() * ROWS * CS, rx = 40 + r() * 120, light = r() < 0.55; const dg = g.createRadialGradient(x, y, 2, x, y, rx); dg.addColorStop(0, light ? 'rgba(255,255,255,.5)' : 'rgba(110,140,205,.22)'); dg.addColorStop(1, 'rgba(255,255,255,0)'); g.save(); g.translate(x, y); g.scale(1, 0.35); g.translate(-x, -y); g.fillStyle = dg; g.beginPath(); g.arc(x, y, rx, 0, TAU); g.fill(); g.restore(); }
+    g.fillStyle = this.map.tint; g.globalAlpha = 0.25; g.fillRect(0, OY, W, ROWS * CS); g.globalAlpha = 1;
+    for (let i = 0; i < 1100; i++) { g.fillStyle = r() < 0.6 ? 'rgba(255,255,255,.8)' : 'rgba(110,140,200,.22)'; g.fillRect(r() * W, OY + r() * ROWS * CS, 2, 1.5); }
+    const tracePath = () => { g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); this.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x - CS, p.y))); g.stroke(); };
+    g.strokeStyle = 'rgba(40,60,110,.28)'; g.lineWidth = CS + 4; tracePath();
+    g.strokeStyle = '#d9e7fb'; g.lineWidth = CS - 2; tracePath();
+    g.strokeStyle = '#6e5242'; g.lineWidth = CS - 12; tracePath();
+    g.strokeStyle = '#8f6d57'; g.lineWidth = CS - 22; tracePath();
+    g.strokeStyle = '#a98466'; g.lineWidth = CS - 36; tracePath();
+    for (let d = 0; d < this.total; d += 9) { const p = this.posAt(d); g.fillStyle = r() < 0.5 ? 'rgba(60,40,30,.28)' : 'rgba(255,230,200,.22)'; g.beginPath(); g.ellipse(p.x + rr(r, -20, 20), p.y + rr(r, -20, 20), rr(r, 2, 5), rr(r, 1.5, 3.5), 0, 0, TAU); g.fill(); }
+    g.setLineDash([10, 20]); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; tracePath(); g.setLineDash([]);
+    for (const d of this.decor) if (d.k === 1) { const x = d.cx * CS + CS / 2, y = OY + d.cy * CS + CS / 2 + 18; g.fillStyle = 'rgba(40,60,120,.2)'; g.beginPath(); g.ellipse(x + 20, y, 34, 9, -0.1, 0, TAU); g.fill(); }
   }
   posAt(d: number) {
     d = clamp(d, 0, this.total); let i = 1; while (i < this.cum.length - 1 && this.cum[i] < d) i++;
@@ -244,12 +261,7 @@ class Run implements LevelRun {
   // ---------- drawing
   draw(g: CanvasRenderingContext2D) {
     const e = this.e, t = this.time; this.ui.begin();
-    g.fillStyle = '#dce9fa'; g.fillRect(0, 0, W, H);
-    for (let cy = 0; cy < ROWS; cy++) for (let cx = 0; cx < COLS; cx++) { g.fillStyle = (cx + cy) % 2 ? this.map.tint : '#f6faff'; g.fillRect(cx * CS, OY + cy * CS, CS, CS); }
-    // path
-    g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#7a5a45'; g.lineWidth = CS - 6; g.beginPath(); this.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x - CS, p.y))); g.stroke();
-    g.strokeStyle = '#a07a5c'; g.lineWidth = CS - 22; g.beginPath(); this.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x - CS, p.y))); g.stroke();
-    g.setLineDash([10, 18]); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.beginPath(); this.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x - CS, p.y))); g.stroke(); g.setLineDash([]);
+    g.drawImage(this.bgCv, 0, 0);
     for (const d of this.decor) { const x = d.cx * CS + CS / 2, y = OY + d.cy * CS + CS / 2 + 18; if (d.k === 1) drawTree(g, x, y, 0.8, true, true, t); else { g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(x, y, 16, 7, 0, 0, TAU); g.fill(); g.fillStyle = '#cfe0f7'; g.beginPath(); g.ellipse(x - 6, y - 4, 8, 4, 0, 0, TAU); g.fill(); } }
     const s0 = this.pts[0], sN = this.pts[this.pts.length - 1];
     g.fillStyle = '#3a2a4a'; g.beginPath(); g.arc(s0.x - 30, s0.y, 30, Math.PI / 2, -Math.PI / 2); g.fill(); text(g, 'GREMLINS', s0.x + 8, s0.y - 38, 11, '#6a3a9a', 'center', true);

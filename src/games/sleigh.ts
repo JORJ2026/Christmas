@@ -42,7 +42,7 @@ interface Chim { x: number; y: number; done: boolean; missed: boolean; w: number
 interface Spawn { t: number; kind: string; x?: number; n?: number }
 
 class Run implements LevelRun {
-  state: 'playing' | 'won' | 'lost' = 'playing'; coins = 0; stars = 0; summary: string[] = [];
+  state: 'playing' | 'won' | 'lost' = 'playing'; coins = 0; stars = 0; summary: string[] = []; bloom = 0.5;
   e: Engine; c: LevelCtx; rng: Rng;
   px = W / 2; py = H - 130; vx = 0; vy = 0; hp: number; maxHp: number; inv = 0; dashT = 0; dashCd = 0; fireCd = 0; shield = 0; shieldT = 0; ult = 0; orbit = 0; bank = 0;
   perks: Record<string, number> = {}; biome = 0; bt = 0; scroll = 0; time = 0; spawns: Spawn[] = []; ens: En[] = []; shots: Sh[] = []; bul: Bu[] = []; picks: Pick[] = []; chims: Chim[] = []; gifts: { x: number; y: number; vy: number; tgt: Chim | null }[] = [];
@@ -243,8 +243,10 @@ class Run implements LevelRun {
     for (const p of this.picks) { if (p.kind === 'coin') { g.fillStyle = pal.gold; g.beginPath(); g.arc(p.x, p.y, 6, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); } else { g.fillStyle = pal.bad; g.fillText('♥', p.x - 6, p.y + 6); } }
     for (const en of this.ens) this.drawEn(g, en, t);
     for (const gi of this.gifts) drawGift(g, gi.x, gi.y, 1);
-    for (const tr of this.trail) { g.globalAlpha = (0.5 - tr.t) * 0.8; g.fillStyle = B.accent; g.beginPath(); g.arc(tr.x + rr(Math.random, -4, 4), tr.y, 5 * (1 - tr.t), 0, TAU); g.fill(); } g.globalAlpha = 1;
+    g.save(); g.globalCompositeOperation = 'lighter'; for (const tr of this.trail) { g.globalAlpha = (0.5 - tr.t) * 0.9; g.fillStyle = B.accent; g.beginPath(); g.arc(tr.x + rr(Math.random, -4, 4), tr.y, 7 * (1 - tr.t), 0, TAU); g.fill(); } g.restore(); g.globalAlpha = 1;
+    { const ug = g.createRadialGradient(this.px, this.py + 30, 4, this.px, this.py + 30, 90); ug.addColorStop(0, 'rgba(255,200,120,.22)'); ug.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = ug; g.fillRect(this.px - 90, this.py - 60, 180, 180); }
     this.drawPlayer(g, t);
+    g.save(); g.globalCompositeOperation = 'lighter'; for (const s of this.shots) { const hg = g.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r * 3.4); hg.addColorStop(0, s.crit ? 'rgba(255,211,107,.6)' : 'rgba(120,240,220,.5)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hg; g.fillRect(s.x - s.r * 3.4, s.y - s.r * 3.4, s.r * 6.8, s.r * 6.8); } for (const b of this.bul) { const hg = g.createRadialGradient(b.x, b.y, 1, b.x, b.y, b.r * 3); hg.addColorStop(0, 'rgba(255,90,70,.55)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = hg; g.fillRect(b.x - b.r * 3, b.y - b.r * 3, b.r * 6, b.r * 6); } g.restore();
     for (const s of this.shots) { g.fillStyle = s.crit ? pal.gold : '#fff'; g.beginPath(); g.arc(s.x, s.y, s.r, 0, TAU); g.fill(); g.strokeStyle = pal.good; g.lineWidth = 2; g.stroke(); }
     for (const b of this.bul) { g.fillStyle = b.col; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x, b.y, b.r * 0.35, 0, TAU); g.fill(); }
     e.fx.draw(g); e.snow.draw(g, 60);
@@ -255,8 +257,11 @@ class Run implements LevelRun {
   drawGround(g: CanvasRenderingContext2D, B: typeof BIOMES[number], t: number) {
     const off = this.scroll % 160; const rr2 = mulberry32(1234);
     g.fillStyle = B.ground; g.globalAlpha = 0.14; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
-    for (let row = -1; row < 6; row++) { const rowId = Math.floor(this.scroll / 160) - row; const r = mulberry32(rowId * 9973 + this.biome * 131); for (let i = 0; i < 6; i++) { const x = r() * W, y = off + row * 160 + r() * 140, k = r(); if (this.biome === 0) { g.fillStyle = '#5a3a3a'; g.fillRect(x - 28, y - 18, 56, 40); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 34, y - 14); g.lineTo(x, y - 40); g.lineTo(x + 34, y - 14); g.fill(); g.fillStyle = k > 0.4 ? pal.gold : '#222'; g.fillRect(x - 10, y - 4, 8, 10); g.fillRect(x + 6, y - 4, 8, 10); } else if (this.biome === 1) drawTree(g, x, y + 14, 1.1 + k * 0.5, true); else if (this.biome === 2) { g.fillStyle = '#bcd0f5'; g.beginPath(); g.moveTo(x - 40, y + 20); g.lineTo(x, y - 40 - k * 30); g.lineTo(x + 40, y + 20); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 14, y - 10); g.lineTo(x, y - 40 - k * 30); g.lineTo(x + 14, y - 10); g.fill(); } else { g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.ellipse(x, y, 60 + k * 40, 16, 0, 0, TAU); g.fill(); } } }
-    void rr2; void t;
+    { const gg = g.createLinearGradient(0, 0, 0, H); gg.addColorStop(0, 'rgba(0,0,20,.35)'); gg.addColorStop(1, 'rgba(0,0,20,0)'); g.fillStyle = gg; g.fillRect(0, 0, W, H); }
+    for (let row = -1; row < 6; row++) { const rowId = Math.floor(this.scroll / 160) - row; const r = mulberry32(rowId * 9973 + this.biome * 131); for (let i = 0; i < 6; i++) { const x = r() * W, y = off + row * 160 + r() * 140, k = r(); if (this.biome === 0) { g.fillStyle = '#5a3a3a'; g.fillRect(x - 28, y - 18, 56, 40); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 34, y - 14); g.lineTo(x, y - 40); g.lineTo(x + 34, y - 14); g.fill(); g.fillStyle = k > 0.4 ? pal.gold : '#222'; g.fillRect(x - 10, y - 4, 8, 10); g.fillRect(x + 6, y - 4, 8, 10); if (k > 0.4) { g.save(); g.globalCompositeOperation = 'lighter'; const wg = g.createRadialGradient(x, y + 2, 2, x, y + 2, 46); wg.addColorStop(0, 'rgba(255,200,100,.45)'); wg.addColorStop(1, 'rgba(255,200,100,0)'); g.fillStyle = wg; g.fillRect(x - 46, y - 44, 92, 92); g.restore(); } } else if (this.biome === 1) drawTree(g, x, y + 14, 1.1 + k * 0.5, true); else if (this.biome === 2) { g.fillStyle = '#bcd0f5'; g.beginPath(); g.moveTo(x - 40, y + 20); g.lineTo(x, y - 40 - k * 30); g.lineTo(x + 40, y + 20); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 14, y - 10); g.lineTo(x, y - 40 - k * 30); g.lineTo(x + 14, y - 10); g.fill(); } else { g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.ellipse(x, y, 60 + k * 40, 16, 0, 0, TAU); g.fill(); } } }
+    // drifting cloud banks
+    g.fillStyle = 'rgba(210,225,255,.09)'; for (let i = 0; i < 7; i++) { const cx = ((i * 260 + t * 6) % (W + 400)) - 200, cy = (((i * 131 + this.scroll * 0.55) % (H + 200))) - 100; for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(cx + k * 50, cy + (k % 2) * 12, 90, 34, 0, 0, TAU); g.fill(); } }
+    void rr2;
   }
   drawPlayer(g: CanvasRenderingContext2D, t: number) {
     if (this.inv > 0 && Math.floor(this.inv * 14) % 2 && this.dashT <= 0) return;

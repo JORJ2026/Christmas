@@ -1,6 +1,6 @@
 import { W, H, fmtTime, clamp } from './util';
 import { Scene, Engine } from './engine';
-import { pal, sky, drawSnowman, drawTree, rrect } from './gfx';
+import { pal, sky, drawSnowman, drawTree, rrect, village, stringLights } from './gfx';
 import { Ui, text, wrap, panel, stars, center } from './ui';
 import { save } from './save';
 
@@ -13,6 +13,7 @@ export interface LevelRun {
   /** Called once when shell leaves the run (cleanup). */
   dispose?(): void;
   pauseLines?(): string[];
+  bloom?: number;
 }
 export interface Profile { bests?: Record<string, number>; unlocked: number; stars: number[]; coins: number; owned: Record<string, number>; seconds: number; finished: boolean; deaths: number }
 export interface LevelCtx { engine: Engine; profile: Profile; level: number; diff: 0 | 1 | 2; seed: number }
@@ -43,6 +44,7 @@ export class GameShell implements Scene {
   lastCoins = 0; lastStars = 0; lastSummary: string[] = []; won = false;
   runTime = 0; improved = false; lastMode: Mode = 'title'; typeT = 0; hoverLevel = -1; bestTimes: Record<string, number> = {};
   totalLevels: number;
+  get bloomAmt() { return this.mode === 'play' && this.run ? this.run.bloom ?? 0.4 : 0.4; }
   get pausable() { return this.mode === 'play' && this.run?.state === 'playing'; }
 
   constructor(public e: Engine, public def: GameDef, public exit: () => void) {
@@ -137,9 +139,11 @@ export class GameShell implements Scene {
 
   bg(g: CanvasRenderingContext2D) {
     sky(g, this.def.id, pal.night, this.def.color, this.t);
-    g.fillStyle = pal.snow; g.beginPath(); g.moveTo(0, H);
+    village(g, H - 120, this.t, this.def.id.length * 7, 1);
+    const hill = g.createLinearGradient(0, H - 130, 0, H); hill.addColorStop(0, '#f4f9ff'); hill.addColorStop(1, '#bcd2f2'); g.fillStyle = hill; g.beginPath(); g.moveTo(0, H);
     for (let x = 0; x <= W; x += 40) g.lineTo(x, H - 90 + Math.sin(x * 0.012 + 1) * 18);
     g.lineTo(W, H); g.fill();
+    stringLights(g, this.t, 70, 1);
     for (let i = 0; i < 6; i++) drawTree(g, 90 + i * 240, H - 80 + (i % 2) * 14, 1.1 + (i % 3) * 0.2, true, true, this.t);
     this.e.snow.draw(g, this.e.settings.quality === 'low' ? 40 : undefined);
   }

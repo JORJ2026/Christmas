@@ -30,6 +30,7 @@ export class Engine {
   onQuitGame: (() => void) | null = null;
   fade = 0;
   root: HTMLElement;
+  bloomA: HTMLCanvasElement | null = null; bloomB: HTMLCanvasElement | null = null;
   muted = false; showFps = false; hoverNow = false; errStreak = 0; lowFpsT = 0; toast = ''; toastT = 0; onRestart: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
@@ -120,6 +121,13 @@ export class Engine {
     if (this.shakeAmt > 0) this.shakeAmt = Math.max(0, this.shakeAmt - dt * 40);
     this.input.endTick();
   }
+  bloom(g: CanvasRenderingContext2D) {
+    if (!this.bloomA) { this.bloomA = document.createElement('canvas'); this.bloomB = document.createElement('canvas'); for (const c of [this.bloomA, this.bloomB]) { c.width = 320; c.height = 180; } }
+    const a = this.bloomA!.getContext('2d')!, b = this.bloomB!.getContext('2d')!;
+    a.drawImage(this.canvas, 0, 0, 320, 180);
+    b.clearRect(0, 0, 320, 180); b.filter = 'blur(3px) brightness(0.72) contrast(2.2)'; b.drawImage(this.bloomA!, 0, 0); b.filter = 'none';
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (this.scene as any)?.bloomAmt ?? 0.4; g.imageSmoothingEnabled = true; g.drawImage(this.bloomB!, 0, 0, W, H); g.restore();
+  }
   pauseMenu() {
     const i = this.input;
     if (i.keyBuf.has('KeyR') && this.onRestart) { this.paused = false; this.onRestart(); return; }
@@ -138,7 +146,8 @@ export class Engine {
     if (this.shakeAmt > 0) g.translate((Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt);
     this.scene?.draw(g);
     g.restore();
-    if (this.settings.quality === 'high') vignette(g, 0.35);
+    if (this.settings.quality === 'high' && !this.paused && ((this.scene as any)?.bloomAmt ?? 0.4) > 0.1) this.bloom(g);
+    if (this.settings.quality === 'high') vignette(g, 0.4);
     if (this.paused) {
       g.fillStyle = 'rgba(5,10,30,.72)'; g.fillRect(0, 0, W, H);
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 52px system-ui'; g.fillText('Paused', W / 2, 250);
