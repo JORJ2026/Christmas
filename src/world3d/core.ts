@@ -1,5 +1,24 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine';
+import { saveSettings } from '../engine/save';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+export type GfxLevel = 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
+export const GFX_LEVELS: GfxLevel[] = ['potato', 'low', 'medium', 'high', 'ultra', 'super'];
+export interface GfxCfg { label: string; pr: number; aa: boolean; shadow: number; seg: number; trees: number; props: number; snow: number; bloom: boolean; tiers: number; radial: number; detail: number; glints: number; far: number }
+/** ultra is roughly 10x the terrain vertices and ground clutter of the original map; super goes further. */
+export const GFX: Record<GfxLevel, GfxCfg> = {
+  potato: { label: 'Potato', pr: 0.55, aa: false, shadow: 0, seg: 0.3, trees: 0.25, props: 0, snow: 120, bloom: false, tiers: 2, radial: 5, detail: 0, glints: 0, far: 450 },
+  low: { label: 'Low', pr: 0.8, aa: false, shadow: 0, seg: 0.5, trees: 0.45, props: 0.15, snow: 350, bloom: false, tiers: 2, radial: 6, detail: 0.2, glints: 0, far: 700 },
+  medium: { label: 'Medium', pr: 1, aa: true, shadow: 1024, seg: 0.9, trees: 0.8, props: 0.5, snow: 800, bloom: false, tiers: 3, radial: 8, detail: 0.5, glints: 300, far: 1000 },
+  high: { label: 'High', pr: 1.25, aa: true, shadow: 2048, seg: 1.8, trees: 1.5, props: 1.5, snow: 1400, bloom: false, tiers: 3, radial: 8, detail: 0.8, glints: 1500, far: 1500 },
+  ultra: { label: 'Ultra', pr: 1.75, aa: true, shadow: 2048, seg: 3.2, trees: 2.6, props: 4, snow: 2600, bloom: true, tiers: 4, radial: 10, detail: 1, glints: 6000, far: 2200 },
+  super: { label: 'Supercomputer', pr: 2, aa: true, shadow: 4096, seg: 5, trees: 4, props: 8, snow: 5000, bloom: true, tiers: 5, radial: 12, detail: 1.3, glints: 16000, far: 2500 },
+};
+
 
 export const TAU = Math.PI * 2;
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -31,6 +50,13 @@ export function dotTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d')!;
   const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 32, 32); dotTex = new THREE.CanvasTexture(c); return dotTex;
+}
+
+let bumpTex: THREE.CanvasTexture | null = null;
+function snowBump() {
+  if (bumpTex) return bumpTex; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!, d = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const v = 0.5 * vnoise(x / 6, y / 6) + 0.3 * vnoise(x / 2.5, y / 2.5) + 0.2 * hash2(x, y), k = Math.floor(v * 255), i = (y * 256 + x) * 4; d.data[i] = d.data[i + 1] = d.data[i + 2] = k; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); bumpTex = new THREE.CanvasTexture(c); bumpTex.wrapS = bumpTex.wrapT = THREE.RepeatWrapping; bumpTex.anisotropy = 8; return bumpTex;
 }
 
 const M = {
@@ -70,18 +96,19 @@ export class World {
   parts!: THREE.Points; partData: { v: THREE.Vector3; life: number; max: number }[] = []; partPos!: Float32Array; partCol!: Float32Array;
   groundFn: ((x: number, z: number, y: number) => number | null) | null = null;
   raf = 0; last = 0; auroraMat!: THREE.ShaderMaterial; lights: THREE.Points | null = null; touch = false; testMode = false;
-  tickers: ((dt: number) => void)[] = []; onExit: () => void; quality: 'high' | 'low';
+  tickers: ((dt: number) => void)[] = []; onExit: () => void; gl: GfxLevel; gfx: GfxCfg; composer: EffectComposer | null = null; restart: (() => void) | null = null; lowT = 0; warned = false;
   constructor(public e: Engine, public mode: Mode3D, onExit: () => void) {
-    this.onExit = onExit; this.quality = e.settings.quality;
+    this.onExit = onExit; this.gl = (GFX_LEVELS.includes(e.settings.gfx) ? e.settings.gfx : 'ultra'); this.gfx = GFX[this.gl];
     this.root = document.createElement('div'); this.root.id = 'w3d';
     this.root.style.cssText = 'position:fixed;inset:0;z-index:5;background:#0b1430;font-family:system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none';
     document.body.appendChild(this.root);
-    this.renderer = new THREE.WebGLRenderer({ antialias: this.quality === 'high', powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.quality === 'high' ? 1.75 : 1));
-    this.renderer.shadowMap.enabled = this.quality === 'high'; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.25;
+    this.renderer = new THREE.WebGLRenderer({ antialias: this.gfx.aa, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio * (this.gfx.pr > 1 ? 1 : this.gfx.pr), this.gfx.pr));
+    this.renderer.shadowMap.enabled = this.gfx.shadow > 0; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = this.gfx.bloom ? 0.95 : 1.25;
     this.renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; this.root.appendChild(this.renderer.domElement);
-    this.camera = new THREE.PerspectiveCamera(65, 1, 0.1, 2500);
+    this.camera = new THREE.PerspectiveCamera(65, 1, 0.1, this.gfx.far);
+    if (this.gfx.bloom) { this.composer = new EffectComposer(this.renderer); this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.7, 0.82)); this.composer.addPass(new OutputPass()); }
     this.hud = document.createElement('div'); this.hud.style.cssText = 'position:absolute;inset:0;pointer-events:none;font-size:18px;text-shadow:0 2px 4px #000a';
     this.toastEl = document.createElement('div'); this.toastEl.style.cssText = 'position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:26px;font-weight:700;opacity:0;transition:opacity .3s;text-align:center;text-shadow:0 2px 6px #000';
     this.overlay = document.createElement('div'); this.overlay.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,32,.72);text-align:center;gap:10px;padding:20px';
@@ -144,7 +171,7 @@ export class World {
     const h = document.createElement('div'); h.style.cssText = 'font-size:44px;font-weight:800;text-shadow:0 0 24px #8cf'; h.textContent = title ?? (first ? this.mode.title + ' 3D' : 'Paused'); o.appendChild(h);
     const p = document.createElement('div'); p.style.cssText = 'max-width:640px;line-height:1.5;font-size:17px;color:#d6e6ff'; p.innerHTML = (lines ?? (first ? this.mode.help : ['Game paused.'])).join('<br>'); o.appendChild(p);
     const mk = (label: string, fn: () => void, primary = false) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `padding:12px 26px;font-size:20px;font-weight:700;border-radius:14px;border:0;cursor:pointer;margin:4px;background:${primary ? '#d4382f' : '#2b3a78'};color:#fff`; b.onclick = (ev) => { ev.stopPropagation(); fn(); }; o.appendChild(b); return b; };
-    const list = btns ?? [{ label: first ? '▶ Play' : '▶ Resume', fn: () => this.resume() }, { label: 'Exit to menu', fn: () => this.exit() }];
+    const list = btns ?? [{ label: first ? '▶ Play' : '▶ Resume', fn: () => this.resume() }, { label: `Graphics: ${this.gfx.label} ▸`, fn: () => { const i = GFX_LEVELS.indexOf(this.gl); this.e.settings.gfx = GFX_LEVELS[(i + 1) % GFX_LEVELS.length]; saveSettings(this.e.settings); this.restart?.(); } }, { label: 'Exit to menu', fn: () => this.exit() }];
     list.forEach((b, i) => mk(b.label, b.fn, i === 0)); this.e.audio.sfx('click');
   }
   resume() { this.overlay.style.display = 'none'; this.running = true; this.e.audio.ctx?.resume?.(); if (!this.mode.opts.cursor && !this.touch) this.lock(); this.last = performance.now(); }
@@ -161,26 +188,30 @@ export class World {
   height(x: number, z: number) {
     const o = this.mode.opts, r = Math.hypot(x, z), b = smooth(o.flat, o.flat + o.size * 0.18, r), s = (o.seed ?? 0) * 37.1;
     let h = vnoise(x * 0.18 + s, z * 0.18) * 0.28 + (fbm(x * (o.freq ?? 0.011) + s, z * (o.freq ?? 0.011) + s) - 0.42) * o.amp * b;
+    const dm = this.gfx.detail; if (dm > 0) h += (vnoise(x * 0.9 + s, z * 0.9) - 0.5) * 0.22 * dm + (vnoise(x * 2.7, z * 2.7 + s) - 0.5) * 0.08 * dm + Math.abs(Math.sin(x * 0.35 + vnoise(x * 0.1, z * 0.1) * 6)) * 0.05 * dm;
+    for (const pd of this.ponds) { const d = Math.hypot(x - pd.x, z - pd.z); if (d < pd.r * 1.25) h = lerp(h, pd.y, smooth(pd.r * 1.25, pd.r * 0.7, d)); }
     if (o.carve) h = o.carve(x, z, h); return h;
   }
+  ponds: { x: number; z: number; r: number; y: number }[] = [];
   groundAt(x: number, z: number, y: number) { let h = this.height(x, z); if (this.groundFn) { const g = this.groundFn(x, z, y); if (g !== null && g > h) h = g; } return h; }
   build() {
     const o = this.mode.opts, sc = this.scene;
     sc.fog = new THREE.FogExp2(0x1a2a58, o.fog ?? 0.0075);
     const hemi = new THREE.HemisphereLight(0x7d9bff, 0xbfd0f0, 1.0); sc.add(hemi);
     this.sun = new THREE.DirectionalLight(0xbcd0ff, 1.9); this.sun.position.set(-40, 70, 30); this.sun.castShadow = this.renderer.shadowMap.enabled;
-    const sh = this.sun.shadow; sh.mapSize.set(1024, 1024); sh.camera.left = -45; sh.camera.right = 45; sh.camera.top = 45; sh.camera.bottom = -45; sh.camera.near = 1; sh.camera.far = 220; sh.bias = -0.0006; sc.add(this.sun, this.sun.target);
-    const geo = new THREE.PlaneGeometry(o.size, o.size, o.seg, o.seg); geo.rotateX(-Math.PI / 2);
+    const sh = this.sun.shadow; sh.mapSize.set(this.gfx.shadow || 1024, this.gfx.shadow || 1024); sh.camera.left = -45; sh.camera.right = 45; sh.camera.top = 45; sh.camera.bottom = -45; sh.camera.near = 1; sh.camera.far = 220; sh.bias = -0.0006; sc.add(this.sun, this.sun.target);
+    this.makePonds(); const sg = Math.min(900, Math.round(o.seg * this.gfx.seg)), geo = new THREE.PlaneGeometry(o.size, o.size, sg, sg); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position as THREE.BufferAttribute, col = new Float32Array(p.count * 3), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) p.setY(i, this.height(p.getX(i), p.getZ(i)));
     geo.computeVertexNormals(); const n = geo.attributes.normal as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), z = p.getZ(i), y = p.getY(i), slope = 1 - n.getY(i), v = vnoise(x * 0.5, z * 0.5) * 0.07;
-      c.setRGB(0.93 - v, 0.96 - v * 0.8, 1.0); if (slope > 0.12) c.lerp(new THREE.Color(0.46, 0.52, 0.64), smooth(0.12, 0.4, slope)); if (y < -3) c.lerp(new THREE.Color(0.62, 0.8, 1), smooth(-3, -9, y));
+      const x = p.getX(i), z = p.getZ(i), y = p.getY(i), slope = 1 - n.getY(i), v = vnoise(x * 0.5, z * 0.5) * 0.07 + (vnoise(x * 2.1, z * 2.1) - 0.5) * 0.05 * this.gfx.detail;
+      c.setRGB(0.93 - v, 0.96 - v * 0.8, 1.0); for (const pd of this.ponds) { const d = Math.hypot(x - pd.x, z - pd.z); if (d < pd.r * 1.3) c.lerp(new THREE.Color(0.55, 0.75, 0.95), smooth(pd.r * 1.3, pd.r * 0.9, d)); } if (slope > 0.12) c.lerp(new THREE.Color(0.46, 0.52, 0.64), smooth(0.12, 0.4, slope)); if (y < -3) c.lerp(new THREE.Color(0.62, 0.8, 1), smooth(-3, -9, y));
       o.tint?.(x, z, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    this.terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })); this.terrain.receiveShadow = true; sc.add(this.terrain);
+    const tm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }); if (this.gfx.detail >= 0.5) { tm.bumpMap = snowBump(); tm.bumpScale = 1.4 * this.gfx.detail; const uv = geo.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * o.size / 6, uv.getY(i) * o.size / 6); }
+    this.terrain = new THREE.Mesh(geo, tm); this.terrain.receiveShadow = true; sc.add(this.terrain);
     this.scatter(); this.makeSnow(); this.makeParts();
   }
   addObstacle(ob: Obstacle) { this.obstacles.push(ob); const k = `${Math.floor(ob.x / 8)},${Math.floor(ob.z / 8)}`; (this.grid.get(k) ?? this.grid.set(k, []).get(k)!).push(ob); }
@@ -196,32 +227,65 @@ export class World {
     for (const ob of l) if (Math.hypot(x - ob.x, z - ob.z) < ob.r + r && y < this.height(ob.x, ob.z) + ob.h) return true; return false;
   }
   scatter() {
-    const o = this.mode.opts, half = o.size / 2 - 6, nT = this.quality === 'high' ? (o.trees ?? 500) : Math.floor((o.trees ?? 500) / 2);
-    const cone = new THREE.ConeGeometry(1, 1, 8), trunkG = new THREE.CylinderGeometry(0.18, 0.28, 1, 6);
+    const o = this.mode.opts, g = this.gfx, half = o.size / 2 - 6, nT = Math.max(20, Math.floor((o.trees ?? 500) * g.trees)), T = g.tiers;
+    const cone = new THREE.ConeGeometry(1, 1, g.radial), trunkG = new THREE.CylinderGeometry(0.18, 0.28, 1, 6);
     const green = new THREE.MeshStandardMaterial({ color: 0x1f6b4a, roughness: 0.85 }), snowc = new THREE.MeshStandardMaterial({ color: 0xe8f1ff, roughness: 0.9 });
-    const tr = new THREE.InstancedMesh(trunkG, M.wood, nT), c1 = new THREE.InstancedMesh(cone, green, nT * 3), c2 = new THREE.InstancedMesh(cone, snowc, nT);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos: number[] = [], lp: number[] = [], lc: number[] = []; let n = 0;
+    const tr = new THREE.InstancedMesh(trunkG, M.wood, nT), c1 = new THREE.InstancedMesh(cone, green, nT * T), c2 = new THREE.InstancedMesh(cone, snowc, nT * 2);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), lp: number[] = [], lc: number[] = []; let n = 0;
     for (let t = 0; t < nT * 4 && n < nT; t++) {
-      const x = rnd(-half, half), z = rnd(-half, half), r = Math.hypot(x, z); if (r < (o.treeClear ?? o.flat * 0.8)) continue; if (o.noTreeAt?.(x, z)) continue;
-      const y = this.height(x, z); if (y < -4) continue; const s = rnd(2.2, 4.4);
+      const x = rnd(-half, half), z = rnd(-half, half), r = Math.hypot(x, z); if (r < (o.treeClear ?? o.flat * 0.8)) continue; if (o.noTreeAt?.(x, z) || this.inPond(x, z, 3)) continue;
+      const y = this.height(x, z); if (y < -4) continue; const s = rnd(2.2, 4.8) * (hash2(x * 7, z * 7) > 0.9 ? 1.5 : 1), lean = rnd(-0.05, 0.05);
+      q.setFromEuler(new THREE.Euler(lean, rnd(0, TAU), lean));
       m.compose(new THREE.Vector3(x, y + s * 0.4, z), q, new THREE.Vector3(1, s * 0.8, 1)); tr.setMatrixAt(n, m);
-      for (let k = 0; k < 3; k++) { const sc = s * (1.15 - k * 0.25), yy = y + s * (0.7 + k * 0.62); m.compose(new THREE.Vector3(x, yy + sc * 0.5, z), q, new THREE.Vector3(sc * 0.62, sc, sc * 0.62)); c1.setMatrixAt(n * 3 + k, m); }
-      m.compose(new THREE.Vector3(x, y + s * 2.35, z), q, new THREE.Vector3(s * 0.25, s * 0.5, s * 0.25)); c2.setMatrixAt(n, m);
-      this.trees.push({ x, z, r: 0.5 * s * 0.4, h: 99 }); this.addObstacle(this.trees[this.trees.length - 1]); pos.push(x, y + s * 1.2, z);
-      if (hash2(x * 3, z * 3) > 0.7) for (let k = 0; k < 5; k++) { const a = k * 1.7 + x, rr = s * (0.5 - k * 0.07); lp.push(x + Math.cos(a) * rr * 0.6, y + s * (0.9 + k * 0.36), z + Math.sin(a) * rr * 0.6); const hc = [[1, 0.3, 0.3], [1, 0.85, 0.3], [0.4, 0.8, 1], [0.5, 1, 0.5]][(k + n) % 4]; lc.push(...hc); }
+      for (let k = 0; k < T; k++) { const f = k / (T - 1 || 1), sc = s * (1.25 - f * 0.78), yy = y + s * (0.55 + f * (T > 3 ? 1.75 : 1.4)); m.compose(new THREE.Vector3(x, yy + sc * 0.5, z), q, new THREE.Vector3(sc * 0.64, sc, sc * 0.64)); c1.setMatrixAt(n * T + k, m); m.compose(new THREE.Vector3(x, yy + sc * 0.62, z), q, new THREE.Vector3(sc * 0.5, sc * 0.55, sc * 0.5)); if (k < 2) c2.setMatrixAt(n * 2 + k, m); }
+      this.trees.push({ x, z, r: 0.5 * s * 0.4, h: 99 }); this.addObstacle(this.trees[this.trees.length - 1]);
+      if (hash2(x * 3, z * 3) > 0.62) for (let k = 0; k < 4 + T; k++) { const a = k * 1.7 + x, rr = s * (0.62 - k * 0.07); lp.push(x + Math.cos(a) * rr * 0.6, y + s * (0.9 + k * 0.32), z + Math.sin(a) * rr * 0.6); const hc = [[1, 0.3, 0.3], [1, 0.85, 0.3], [0.4, 0.8, 1], [0.5, 1, 0.5]][(k + n) % 4]; lc.push(...hc); }
       n++;
     }
-    tr.count = n; c1.count = n * 3; c2.count = n; tr.castShadow = c1.castShadow = this.renderer.shadowMap.enabled;
+    tr.count = n; c1.count = n * T; c2.count = n * 2; tr.castShadow = c1.castShadow = this.renderer.shadowMap.enabled; c1.frustumCulled = c2.frustumCulled = tr.frustumCulled = false;
     this.scene.add(tr, c1, c2);
-    if (lp.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3)); this.lights = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.9, map: dotTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.scene.add(this.lights); }
-    // rocks / drifts
-    const rg = new THREE.IcosahedronGeometry(1, 1), rm = new THREE.MeshStandardMaterial({ color: 0xe9f1ff, roughness: 1 }), nr = 90, rocks = new THREE.InstancedMesh(rg, rm, nr);
-    for (let i = 0; i < nr; i++) { const x = rnd(-half, half), z = rnd(-half, half), s = rnd(0.6, 2.2); m.compose(new THREE.Vector3(x, this.height(x, z) + s * 0.1, z), q, new THREE.Vector3(s * 1.4, s * 0.6, s)); rocks.setMatrixAt(i, m); }
-    this.scene.add(rocks);
+    if (lp.length) { const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3)); this.lights = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.9, map: dotTexture(), vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.lights.frustumCulled = false; this.scene.add(this.lights); }
+    const scatterMesh = (geo: THREE.BufferGeometry, material: THREE.Material, count: number, place: (x: number, z: number, y: number, i: number) => [THREE.Vector3, THREE.Quaternion, THREE.Vector3] | null, minR = 0, shadow = false) => {
+      count = Math.floor(count); if (count < 1) return null; const im = new THREE.InstancedMesh(geo, material, count); let k = 0;
+      for (let t = 0; t < count * 3 && k < count; t++) { const x = rnd(-half, half), z = rnd(-half, half); if (Math.hypot(x, z) < minR || this.inPond(x, z)) continue; const y = this.height(x, z); const r = place(x, z, y, k); if (!r) continue; m.compose(r[0], r[1], r[2]); im.setMatrixAt(k++, m); }
+      im.count = k; im.castShadow = shadow && this.renderer.shadowMap.enabled; im.receiveShadow = true; im.frustumCulled = false; this.scene.add(im); return im;
+    };
+    const P = g.props, yq = () => q.setFromEuler(new THREE.Euler(0, rnd(0, TAU), 0)).clone(), tilt = (a: number) => q.setFromEuler(new THREE.Euler(rnd(-a, a), rnd(0, TAU), rnd(-a, a))).clone(), clearR = o.treeClear ?? o.flat * 0.8;
+    scatterMesh(new THREE.IcosahedronGeometry(1, g.detail > 0.6 ? 2 : 1), new THREE.MeshStandardMaterial({ color: 0xe3ecfa, roughness: 1, flatShading: g.detail > 0.6 }), 90 + 70 * P, (x, z, y) => { const s = rnd(0.5, 2.4); return [new THREE.Vector3(x, y + s * 0.1, z), yq(), new THREE.Vector3(s * 1.4, s * 0.6, s)]; }, 0, true);
+    if (P < 0.1) { for (let v = 0; v < (o.villages ?? 0); v++) this.village(v); return; }
+    scatterMesh(new THREE.SphereGeometry(1, 12, 8), new THREE.MeshStandardMaterial({ color: 0xf2f7ff, roughness: 1, emissive: 0x1a2a50, emissiveIntensity: 0.5 }), 40 * P, (x, z, y) => { const s = rnd(2.5, 7); return [new THREE.Vector3(x, y - s * 0.08, z), yq(), new THREE.Vector3(s * 1.6, s * 0.28, s)]; }, clearR * 0.7);
+    const tuft = new THREE.ConeGeometry(0.05, 0.42, 4); tuft.translate(0, 0.21, 0);
+    scatterMesh(tuft, new THREE.MeshStandardMaterial({ color: 0xb8a35a, roughness: 1 }), 2600 * P, (x, z, y) => { const s = rnd(0.6, 1.5); return [new THREE.Vector3(x, y - 0.05, z), tilt(0.3), new THREE.Vector3(s, s, s)]; }, 6);
+    scatterMesh(tuft, new THREE.MeshStandardMaterial({ color: 0x4f7a5a, roughness: 1 }), 1400 * P, (x, z, y) => { const s = rnd(0.8, 2); return [new THREE.Vector3(x, y - 0.05, z), tilt(0.4), new THREE.Vector3(s, s * 1.2, s)]; }, 6);
+    scatterMesh(new THREE.IcosahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0x6b7385, roughness: 0.9, flatShading: true }), 1800 * P, (x, z, y) => { const s = rnd(0.5, 1.6); return [new THREE.Vector3(x, y, z), yq(), new THREE.Vector3(s, s * 0.7, s)]; }, 4, true);
+    const shard = new THREE.ConeGeometry(0.18, 1.4, 5); shard.translate(0, 0.7, 0);
+    scatterMesh(shard, new THREE.MeshStandardMaterial({ color: 0x9be7ff, emissive: 0x3a9ae0, emissiveIntensity: 0.9, roughness: 0.15, transparent: true, opacity: 0.88 }), 380 * P, (x, z, y) => { const s = rnd(0.6, 2.2); return [new THREE.Vector3(x, y - 0.1, z), tilt(0.25), new THREE.Vector3(s, s, s)]; }, clearR * 0.6);
+    scatterMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x2a6a4a, roughness: 0.9, flatShading: true }), 140 * P, (x, z, y) => { const s = rnd(0.7, 1.6); return [new THREE.Vector3(x, y + s * 0.4, z), yq(), new THREE.Vector3(s * 1.3, s * 0.8, s * 1.1)]; }, clearR * 0.6, true);
+    const cane = new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8); cane.translate(0, 1.1, 0);
+    scatterMesh(cane, new THREE.MeshStandardMaterial({ color: 0xe8383d, emissive: 0x500808, roughness: 0.4 }), 70 * P, (x, z, y) => [new THREE.Vector3(x, y - 0.1, z), tilt(0.1), new THREE.Vector3(1, rnd(0.8, 1.6), 1)], clearR * 0.9, true);
+    [0xd22b3a, 0x2aa68f, 0xf2c230, 0x3a7bd5].forEach((c, i) => scatterMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.18, roughness: 0.5 }), 14 * P, (x, z, y) => { const s = rnd(0.6, 1.4); return [new THREE.Vector3(x, y + s * 0.5, z), yq(), new THREE.Vector3(s, s, s)]; }, clearR * 0.9 + i, true));
+    const nS = Math.floor(30 * P); if (nS > 0) {
+      const body = new THREE.SphereGeometry(1, 14, 10), sm = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.85, emissive: 0x2a3d70, emissiveIntensity: 0.5 });
+      const b1 = new THREE.InstancedMesh(body, sm, nS), b2 = new THREE.InstancedMesh(body, sm, nS), b3 = new THREE.InstancedMesh(body, sm, nS), hat = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.6, 10), M.coal, nS); let k = 0;
+      for (let t = 0; t < nS * 4 && k < nS; t++) { const x = rnd(-half, half), z = rnd(-half, half); if (Math.hypot(x, z) < clearR * 0.9 || this.inPond(x, z, 2)) continue; const y = this.height(x, z), s = rnd(0.9, 1.6), qq = new THREE.Quaternion();
+        m.compose(new THREE.Vector3(x, y + 0.7 * s, z), qq, new THREE.Vector3(0.75 * s, 0.75 * s, 0.75 * s)); b1.setMatrixAt(k, m); m.compose(new THREE.Vector3(x, y + 1.75 * s, z), qq, new THREE.Vector3(0.55 * s, 0.55 * s, 0.55 * s)); b2.setMatrixAt(k, m); m.compose(new THREE.Vector3(x, y + 2.55 * s, z), qq, new THREE.Vector3(0.4 * s, 0.4 * s, 0.4 * s)); b3.setMatrixAt(k, m); m.compose(new THREE.Vector3(x, y + 3.1 * s, z), qq, new THREE.Vector3(s, s, s)); hat.setMatrixAt(k, m); k++; }
+      for (const im of [b1, b2, b3, hat]) { im.count = k; im.castShadow = this.renderer.shadowMap.enabled; im.frustumCulled = false; this.scene.add(im); }
+    }
+    for (const pd of this.ponds) { const disc = new THREE.Mesh(new THREE.CircleGeometry(pd.r, 40), new THREE.MeshStandardMaterial({ color: 0x8ad0ff, roughness: 0.08, metalness: 0.55, emissive: 0x123a66, emissiveIntensity: 0.6 })); disc.rotation.x = -Math.PI / 2; disc.position.set(pd.x, pd.y + 0.08, pd.z); disc.receiveShadow = true; this.scene.add(disc); }
+    if (g.glints > 0) {
+      const gp = new Float32Array(g.glints * 3); for (let i = 0; i < g.glints; i++) { const x = rnd(-half, half), z = rnd(-half, half); gp[i * 3] = x; gp[i * 3 + 1] = this.height(x, z) + 0.12; gp[i * 3 + 2] = z; }
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.BufferAttribute(gp, 3)); this.glint = new THREE.Points(gg, new THREE.PointsMaterial({ size: 0.34, map: dotTexture(), color: 0xcfe8ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 })); this.glint.frustumCulled = false; this.scene.add(this.glint);
+    }
     for (let v = 0; v < (o.villages ?? 0); v++) this.village(v);
   }
+  glint: THREE.Points | null = null;
+  inPond(x: number, z: number, pad = 0) { for (const pd of this.ponds) if (Math.hypot(x - pd.x, z - pd.z) < pd.r * 1.25 + pad) return true; return false; }
+  makePonds() {
+    const o = this.mode.opts, n = Math.floor(this.gfx.props * 1.5); if (n < 1) return; const half = o.size / 2 - 40; let tries = 0;
+    while (this.ponds.length < n && tries++ < 200) { const x = rnd(-half, half), z = rnd(-half, half), r = rnd(7, 18); if (Math.hypot(x, z) < o.flat + 30 + r) continue; if (this.ponds.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + r + 20)) continue; const y = this.height(x, z) - 0.3; this.ponds.push({ x, z, r, y }); }
+  }
   village(seed: number) {
-    const o = this.mode.opts, a = seed * 2.4 + 0.7, d = o.size * 0.3, cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = this.quality === 'high' ? 16 : 8;
+    const o = this.mode.opts, a = seed * 2.4 + 0.7, d = o.size * 0.3, cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = Math.max(6, Math.round(14 * Math.min(2.2, 0.5 + this.gfx.props * 0.3)));
     const bodyG = new THREE.BoxGeometry(1, 1, 1), roofG = new THREE.ConeGeometry(0.8, 0.7, 4), bm = new THREE.InstancedMesh(bodyG, new THREE.MeshStandardMaterial({ color: 0x8b4a3a, roughness: 0.9 }), n), rm = new THREE.InstancedMesh(roofG, new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9 }), n), win: number[] = [];
     const m = new THREE.Matrix4(), qq = new THREE.Quaternion();
     for (let i = 0; i < n; i++) {
@@ -255,7 +319,7 @@ export class World {
     this.aurora = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1500, 520, 64, 1, true, 3.6, 2.4), this.auroraMat); this.aurora.position.y = 520; sc.add(this.aurora);
   }
   makeSnow() {
-    const n = this.quality === 'high' ? 1400 : 600; this.snowPos = new Float32Array(n * 3);
+    const n = this.gfx.snow; this.snowPos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { this.snowPos[i * 3] = rnd(-40, 40); this.snowPos[i * 3 + 1] = rnd(0, 30); this.snowPos[i * 3 + 2] = rnd(-40, 40); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.snowPos, 3));
     this.snowPts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.28, map: dotTexture(), transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.9 })); this.snowPts.frustumCulled = false; this.scene.add(this.snowPts);
@@ -290,7 +354,7 @@ export class World {
     this.camera.position.lerp(new THREE.Vector3(tx, ty, tz), k); this.camera.lookAt(target.x, target.y + lift, target.z);
   }
   aimDir(out = new THREE.Vector3()) { return this.camera.getWorldDirection(out); }
-  resize = () => { const w = window.innerWidth, h = window.innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
+  resize = () => { const w = window.innerWidth, h = window.innerHeight; this.renderer.setSize(w, h, false); this.composer?.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
   frame = (now: number) => {
     if (this.disposed) return; this.raf = requestAnimationFrame(this.frame);
     const t0 = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
@@ -311,7 +375,9 @@ export class World {
     this.dome.position.copy(cp); this.auroraMat.uniforms.t.value = now / 1000; this.aurora.position.x = cp.x; this.aurora.position.z = cp.z;
     if (this.lights) (this.lights.material as THREE.PointsMaterial).opacity = 0.7 + 0.3 * Math.sin(now / 400);
     this.sun.position.set(cp.x - 40, 70, cp.z + 30); this.sun.target.position.set(cp.x, 0, cp.z);
-    this.renderer.render(this.scene, this.camera);
+    if (this.glint) (this.glint.material as THREE.PointsMaterial).opacity = 0.55 + 0.35 * Math.sin(now / 230);
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    if (this.running && !this.warned) { if (dt > 0.045) this.lowT += dt; else this.lowT = Math.max(0, this.lowT - dt * 0.5); if (this.lowT > 6) { this.warned = true; this.toast('Running slowly? Open ☰ Menu and lower Graphics.', 4200); } }
     this.pressed.clear(); this.mouseClick[0] = this.mouseClick[1] = this.mouseClick[2] = false; this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
   };
   disposed = false; dbg: Record<string, unknown> = {};

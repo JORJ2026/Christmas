@@ -24,6 +24,8 @@ Every game card on the hub has a **3D ◆** button (or open `/#smash3d`, `/#forg
 | Elf Defense | RTS camera over a 15-wave map with two paths, four tower types with upgrades, and three boss waves |
 | Midnight Sleigh | Free flight over a 1700 m world: follow golden beams to chimneys, drop gifts, and shoot storm wraiths |
 
+**Graphics modes:** Potato, Low, Medium, High, Ultra (default) and Supercomputer. Change them in Settings (hub) or from the 3D pause menu. Ultra is about 10x the terrain geometry and ground clutter of the original map (tufts, pebbles, ice shards, drifts, bushes, candy canes, gift piles, snowmen, frozen ponds, snow glints, bump-mapped snow) plus bloom; Supercomputer pushes it further.
+
 Controls: WASD move, mouse look (click to capture), Space jump or gift, Shift sprint or boost, click to fire, E interact, Esc menu. Touch controls appear on touch devices. `node tests/smoke3d.mjs <url>` boots every 3D mode.
 
 ## Controls

@@ -21,12 +21,12 @@ export const save = {
 
 export interface Settings {
   master: number; music: number; sfx: number;
-  reducedMotion: boolean; colorblind: boolean; quality: 'high' | 'low';
+  reducedMotion: boolean; colorblind: boolean; quality: 'high' | 'low'; gfx: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
   difficulty: 'easy' | 'normal' | 'hard'; shake: boolean; showFps: boolean;
   keys: Record<string, string[]>;
 }
 export const defaultSettings = (): Settings => ({
-  master: 0.8, music: 0.6, sfx: 0.8, reducedMotion: false, colorblind: false, quality: 'high',
+  master: 0.8, music: 0.6, sfx: 0.8, reducedMotion: false, colorblind: false, quality: 'high', gfx: 'ultra',
   difficulty: 'normal', shake: true, showFps: false, keys: {},
 });
 export function loadSettings(): Settings { return { ...defaultSettings(), ...save.get<Partial<Settings>>('settings', {}) }; }

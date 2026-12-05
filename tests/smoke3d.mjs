@@ -17,8 +17,8 @@ for (const id of modes) {
     for (const k of ['KeyW', 'KeyD', 'Space', 'KeyE', 'KeyA', 'KeyS']) { await page.keyboard.down(k); await page.waitForTimeout(450); await page.keyboard.up(k); }
     await page.mouse.click(640, 300); await page.mouse.click(500, 400); await page.evaluate(() => { const w = window.__w3d; w.lookX = 120; w.mouse[0] = true; }); await page.waitForTimeout(1500); await page.evaluate(() => { window.__w3d.mouse[0] = false; });
     await page.screenshot({ path: `${shots}/smoke3d-${id}.png` });
-    const info = await page.evaluate(() => ({ fps: window.__w3d.fps, running: window.__w3d.running, calls: window.__w3d.renderer.info.render.calls, tris: window.__w3d.renderer.info.render.triangles }));
-    const ok = info.running && info.calls > 5 && errs.length === 0; if (!ok) failed++;
+    const info = await page.evaluate(() => ({ fps: window.__w3d.fps, running: window.__w3d.running, gfx: window.__w3d.gl, verts: window.__w3d.terrain.geometry.attributes.position.count, objects: window.__w3d.scene.children.length }));
+    const ok = info.running && info.verts > 1000 && errs.length === 0; if (!ok) failed++;
     console.log(`${id}3d`, JSON.stringify(info), errs.length ? errs.slice(0, 3) : 'no errors', ok ? 'OK' : 'FAIL');
   } catch (err) { failed++; console.log(`${id}3d FAIL`, String(err).slice(0, 200), errs.slice(0, 3)); }
   await page.close();

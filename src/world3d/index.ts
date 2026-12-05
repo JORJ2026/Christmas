@@ -16,6 +16,7 @@ export async function start3d(e: Engine, id: string, onExit: () => void) {
   const cv = e.canvas; if (cv) cv.style.visibility = 'hidden';
   e.audio.stopMusic?.();
   const w = new World(e, mode, () => { if (cv) cv.style.visibility = 'visible'; onExit(); });
+  w.restart = () => { w.dispose(); void start3d(e, id, onExit).then(() => { (window as unknown as { __w3d: { resume(): void } }).__w3d.resume(); }); };
   (window as unknown as { __w3d?: unknown }).__w3d = w;
   return w;
 }

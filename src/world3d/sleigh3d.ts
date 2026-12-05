@@ -30,7 +30,7 @@ export function sleigh3d(): Mode3D {
     const c = new THREE.Vector3(s * 0.25, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry); return { x: x + c.x, z: z + c.z, ty: y + h + s * 0.45 + 1.5, m: g } as House;
   }
   function build() {
-    for (let t = 0; t < 9; t++) { const a = t * 2.4 + 0.5, d = 140 + (t % 4) * 150 + hash2(t, 7) * 90, cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = 9 + (t % 3) * 2; for (let i = 0; i < n; i++) { const x = cx + rnd(-45, 45), z = cz + rnd(-45, 45); if (w.height(x, z) < -8) continue; houses.push(house(x, z)); } }
+    for (let t = 0; t < 9; t++) { const a = t * 2.4 + 0.5, d = 140 + (t % 4) * 150 + hash2(t, 7) * 90, cx = Math.cos(a) * d, cz = Math.sin(a) * d, n = Math.round((9 + (t % 3) * 2) * Math.min(2.4, 0.4 + w.gfx.props * 0.3)); for (let i = 0; i < n; i++) { const x = cx + rnd(-45, 45), z = cz + rnd(-45, 45); if (w.height(x, z) < -8) continue; houses.push(house(x, z)); } }
     // north pole workshop landmark
     for (let i = 0; i < 6; i++) { const x = Math.cos(i * 1.05) * 30, z = Math.sin(i * 1.05) * 30; houses.push(house(x, z)); }
     sleigh = new THREE.Group(); const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 4.4), mat(0xc2263a, 0x300408)), prow = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.18, 8, 16, Math.PI), mat(0xffc531, 0x4a3a08)); prow.position.set(0, 0.7, 2.3); prow.rotation.y = Math.PI / 2; prow.rotation.z = Math.PI / 2; body.position.y = 0.6; sleigh.add(body, prow);

@@ -6,6 +6,8 @@ import { Ui, text, panel, stars, wrap } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
 import { saveSettings, save } from './engine/save';
 declare const __APP_VERSION__: string;
+const GFX_ORDER = ['potato', 'low', 'medium', 'high', 'ultra', 'super'] as const;
+const GFX_NAMES: Record<string, string> = { potato: 'Potato', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', super: 'Supercomputer' };
 
 type Loader = () => Promise<{ default: GameDef }>;
 export const GAMES: { id: string; load: Loader }[] = [
@@ -66,6 +68,7 @@ class Hub implements Scene {
       if (id === 'close') this.page = 'main';
       else if (id === 'rm') { s.reducedMotion = !s.reducedMotion; e.applySettings(); }
       else if (id === 'cb') { s.colorblind = !s.colorblind; e.applySettings(); }
+      else if (id === 'gfx') { const L = GFX_ORDER; s.gfx = L[(L.indexOf(s.gfx) + 1) % L.length]; e.applySettings(); }
       else if (id === 'ql') { s.quality = s.quality === 'high' ? 'low' : 'high'; e.applySettings(); }
       else if (id === 'diff') { s.difficulty = s.difficulty === 'easy' ? 'normal' : s.difficulty === 'normal' ? 'hard' : 'easy'; e.applySettings(); }
       else if (id === 'resetkeys') { s.keys = {}; e.applySettings(); }
@@ -144,10 +147,11 @@ class Hub implements Scene {
       this.ui.button(g, e, `key:${a}`, 640, y, 460, 38, this.rebind === a ? `${a}: press a key…` : `${a}: ${e.input.bindings[a].map(keyName).join(' / ')}`, { size: 16 });
     });
     this.ui.button(g, e, 'resetkeys', 640, 630, 220, 34, 'Reset keys', { size: 16, color: '#3a3f7a' });
+    this.ui.button(g, e, 'gfx', 180, 650, 214, 34, `3D graphics: ${GFX_NAMES[s.gfx] ?? s.gfx}`, { size: 14 });
     this.ui.button(g, e, 'shake', 180, 604, 190, 36, `Screen shake: ${on(s.shake)}`, { size: 14 });
     this.ui.button(g, e, 'fps', 380, 604, 200, 36, `FPS counter: ${on(s.showFps)}`, { size: 14 });
     this.ui.button(g, e, 'resetall', 880, 630, 240, 34, this.confirmReset > 0 ? 'Click again to ERASE' : 'Erase all progress', { size: 14, color: '#8a2a3a' });
-    this.ui.button(g, e, 'close', 400, 648, 200, 44, 'Done');
+    this.ui.button(g, e, 'close', 410, 648, 170, 40, 'Done');
     wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', 880, 640, 200, 18, 13, pal.ice);
     saveSettings(s);
   }
