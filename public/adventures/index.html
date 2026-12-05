@@ -42,7 +42,7 @@
 .glist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .gcard { display: flex; flex-direction: column; background: rgba(255, 240, 210, .06); border: 1px solid rgba(232, 203, 133, .22); text-decoration: none; color: inherit; }
 .gcard:hover, .gcard:focus-visible { border-color: #e8cb85; background: rgba(255, 240, 210, .12); outline: none; }
-.gshot { position: relative; aspect-ratio: 16 / 10; background: #120a05 center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; overflow: hidden; }
+.gshot { position: relative; aspect-ratio: 16 / 10; background: radial-gradient(circle at 30% 25%, #6b3a1c, #1b0f07 75%) center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; overflow: hidden; }
 .gshot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ginfo { padding: 9px 12px 12px; }
 .gtitle { font-weight: 700; font-size: 1rem; color: #fff1cf; }
@@ -2230,11 +2230,14 @@ body:not(.g2) .mug .steam { display: none; }
       links: [{ label: "Critter Haven", url: "https://jorj2026.github.io/PetSim/games/critter-haven/index.html" }, { label: "Pawprint 2026", url: "https://jorj2026.github.io/PetSim/games/pawprint2026/index.html" }] },
     { day: 3,  title: "Pet Simulator 3D", icon: "🐶", blurb: "More pet games: pick any one.",
       links: [{ label: "Petverse 3D", url: "https://jorj2026.github.io/PetSim/#petverse3d" }, { label: "Pocket Paws", url: "https://jorj2026.github.io/PetSim/#pocket-paws" }] },
-    { day: 4,  title: "Frostbite Frenzy", url: "https://jorj1989f.github.io/FrostbiteFrenzy/", icon: "🥶", blurb: "" },
-    { day: 5,  title: "'Tis the Season", url: "https://jorj1989d.github.io/Tis-the-Season/", icon: "🎄", blurb: "" },
+    { day: 4,  title: "Frostbite Frenzy & Arena Duel", icon: "🥶", blurb: "Two games to play: pick one.",
+      links: [{ label: "Frostbite Frenzy", url: "https://jorj1989f.github.io/FrostbiteFrenzy/" }, { label: "Arena Duel", url: "https://jorj2026.github.io/2DFun/games/arenaduel/index.html" }] },
+    { day: 5,  title: "'Tis the Season & Plush Valley", icon: "🎄", blurb: "Two games to play: pick one.",
+      links: [{ label: "'Tis the Season", url: "https://jorj1989d.github.io/Tis-the-Season/" }, { label: "Plush Valley", url: "https://jorj2026.github.io/2DFun/games/plush-valley/index.html" }] },
     { day: 6,  title: "Clay Studio", icon: "🎬", blurb: "Make clay animation: pick a studio.",
       links: [{ label: "Clay Studio", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudio/index.html" }, { label: "Clay Studio Max", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudiomax/index.html" }, { label: "Clay Studio Max (PC)", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudiomax/pc.html" }] },
-    { day: 7,  title: "Jingle Jungle Jam", url: "https://jorj1989a.github.io/JingleJungleJam/", icon: "🎵", blurb: "" },
+    { day: 7,  title: "Jingle Jungle Jam & Stuffing Showdown", icon: "🎵", blurb: "Two games to play: pick one.",
+      links: [{ label: "Jingle Jungle Jam", url: "https://jorj1989a.github.io/JingleJungleJam/" }, { label: "Stuffing Showdown", url: "https://jorj2026.github.io/2DFun/games/stuffing-showdown/index.html" }] },
     { day: 8,  title: "3D Printing Sims", icon: "🖨️", blurb: "Print, layer and learn: pick one.",
       links: [{ label: "Layer Shift", url: "https://jorj2026.github.io/3DPSim/layershift/" }, { label: "Print Lab", url: "https://jorj2026.github.io/3DPSim/printlab/" }] },
     { day: 9,  title: "Workshop Sims", icon: "🛠️", blurb: "Fix it and build it: pick one.",
@@ -4791,7 +4794,8 @@ body:not(.g2) .mug .steam { display: none; }
 
   // ---- Master list of every game, with a screenshot of each
   const gl = $("glist");
-  const SHOT = (u) => "https://s0.wp.com/mshots/v1/" + encodeURIComponent(u) + "?w=520&h=325";
+  // Static cards only: drop a real screenshot at shots/<slug>.jpg (or set `shot`) and it is used automatically.
+  const slug = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   function buildGameList() {
     const grid = $("glistGrid"); if (grid.childElementCount) return;
     const items = [];
@@ -4803,7 +4807,7 @@ body:not(.g2) .mug .steam { display: none; }
     items.forEach((it) => {
       const a = document.createElement("a"); a.className = "gcard"; a.href = it.url; a.target = "_blank"; a.rel = "noopener";
       const sh = document.createElement("div"); sh.className = "gshot"; sh.textContent = it.icon;
-      const img = document.createElement("img"); img.loading = "lazy"; img.alt = it.title + " screenshot"; img.src = it.shot || SHOT(it.url);
+      const img = document.createElement("img"); img.loading = "lazy"; img.alt = it.title + " screenshot"; img.src = it.shot || ("shots/" + slug(it.title) + ".jpg");
       img.addEventListener("error", () => img.remove()); sh.appendChild(img);
       const info = document.createElement("div"); info.className = "ginfo";
       info.innerHTML = '<div class="gtitle"></div><div class="gday"></div>';
