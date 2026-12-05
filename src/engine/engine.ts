@@ -77,16 +77,20 @@ export class Engine {
 
   start() {
     const frame = (t: number) => {
+      requestAnimationFrame(frame);
       const t0 = performance.now();
       const dt = Math.min(0.1, (t - this.last) / 1000 || 0); this.last = t;
       this.fpsAcc += dt; this.frames++;
       if (this.fpsAcc > 0.5) { this.fps = this.frames / this.fpsAcc; this.frames = 0; this.fpsAcc = 0; }
       this.acc += dt;
       const STEP = 1 / 60;
-      while (this.acc >= STEP) { this.tick(STEP); this.acc -= STEP; }
-      this.render();
+      try {
+        while (this.acc >= STEP) { this.tick(STEP); this.acc -= STEP; }
+        this.render();
+      } catch (err) {
+        this.acc = 0; this.g.restore(); console.error('frame error', err);
+      }
       this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
-      requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   }
