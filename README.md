@@ -10,7 +10,7 @@ Five original, snowman-starring Christmas games in the browser, built with TypeS
 | **Elf Defense** | Tower defense, 30 waves plus endless mode |
 | **Midnight Sleigh** | Roguelite sleigh shooter |
 
-**Play:** https://jackrose2029.github.io/OneShotA/ (deployed by GitHub Actions to GitHub Pages; see the status note at the bottom).
+**Play:** https://jackrose2029.github.io/OneShotA/ once GitHub Pages is enabled (repo Settings > Pages > Source: GitHub Actions). The `Deploy to GitHub Pages` workflow then publishes every push to `main`.
 
 ## Controls
 Keyboard and mouse everywhere, touch buttons on mobile, gamepad (stick/d-pad, A/B/X, Start). Keys are remappable in Settings on the hub. Esc or P pauses.
