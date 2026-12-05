@@ -105,6 +105,16 @@ export function makeSnowman(o: { hat?: 'top' | 'santa' | 'beanie' | 'none'; scar
   outline(g); g.scale.setScalar(s); return g;
 }
 
+let paintTex: THREE.CanvasTexture | null = null;
+/** Soft hand-painted brush strokes with a felt-like weave, tiled; multiplies the base colour. */
+function paintTexture() {
+  if (paintTex) return paintTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 256, 256);
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 520; i++) { const x = r() * 256, y = r() * 256, a = r() * Math.PI, l = 16 + r() * 34, w = 3 + r() * 6, v = 214 + Math.floor(r() * 42); g.strokeStyle = `rgba(${v},${v},${v},${0.18 + r() * 0.25})`; g.lineWidth = w; g.lineCap = 'round'; for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.lineTo(x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke(); } }
+  const d = g.getImageData(0, 0, 256, 256); for (let i = 0; i < d.data.length; i += 4) { const n = (((i >> 2) % 3) - 1) * 3 + (((i >> 2) >> 8) % 2 ? 2 : -2); d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; } g.putImageData(d, 0, 0);
+  paintTex = new THREE.CanvasTexture(c); paintTex.wrapS = paintTex.wrapT = THREE.RepeatWrapping; paintTex.colorSpace = THREE.SRGBColorSpace; return paintTex;
+}
 export class World {
   renderer: THREE.WebGLRenderer; scene = new THREE.Scene(); camera: THREE.PerspectiveCamera;
   root: HTMLDivElement; hud: HTMLDivElement; overlay: HTMLDivElement; toastEl: HTMLDivElement;
@@ -442,7 +452,7 @@ export class World {
       for (const mat of Array.isArray(m) ? m : [m]) {
         if (seen.has(mat)) continue; seen.add(mat);
         const sm = mat as THREE.MeshStandardMaterial;
-        if (sm.isMeshStandardMaterial) { sm.roughness = Math.max(sm.roughness, 0.78); sm.metalness = Math.min(sm.metalness, 0.12); sm.envMapIntensity = 0.4; sm.needsUpdate = true; if (sm.color && !sm.vertexColors && !(o as THREE.Mesh).userData.glow) sm.color.lerp(new THREE.Color(0xffe6c8), 0.07); }
+        if (sm.isMeshStandardMaterial) { sm.roughness = Math.max(sm.roughness, 0.78); sm.metalness = Math.min(sm.metalness, 0.12); sm.envMapIntensity = 0.4; if (!sm.map && !sm.vertexColors && this.gfx.detail >= 0.3 && !(o as THREE.Mesh).userData.glow) { sm.map = paintTexture(); if (!sm.bumpMap) { sm.bumpMap = paintTexture(); sm.bumpScale = 0.6; } } sm.needsUpdate = true; if (sm.color && !sm.vertexColors && !(o as THREE.Mesh).userData.glow) sm.color.lerp(new THREE.Color(0xffe6c8), 0.07); }
       }
     });
     if (!this.root.querySelector('.cozy')) {

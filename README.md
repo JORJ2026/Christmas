@@ -100,3 +100,6 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 ## v2.3 — Cozy pass
 - 3D graphics now default to Medium (existing Ultra saves move to Medium once).
 - Warmer lamplight and dusk fog, matte felt-like materials (less shiny/CG), soft vignette and film grain in every 3D mode.
+
+### v2.3.1
+- Hand-painted brush-stroke and felt texture applied to 3D materials for a less CG look.
