@@ -2177,50 +2177,30 @@ body:not(.g2) .mug .steam { display: none; }
   const GAMES = [
     { day: 1,  title: "Frostbound", url: "../", icon: "☃️",
       blurb: "Five snowman Christmas games: Snowman Smash, Frosty Forge, North Pole Express, Elf Defense and Midnight Sleigh, each with a 3D open-world mode." },
-    { day: 2,  title: "Pet Simulator", url: "", icon: "🐾",
-      blurb: "Five pet games to play: pick any one below.",
-      links: [
-        { label: "Critter Haven", url: "https://jorj2026.github.io/PetSim/games/critter-haven/index.html" },
-        { label: "Pawprint 2026", url: "https://jorj2026.github.io/PetSim/games/pawprint2026/index.html" },
-        { label: "Petverse 3D", url: "https://jorj2026.github.io/PetSim/#petverse3d" },
-        { label: "Pocket Paws", url: "https://jorj2026.github.io/PetSim/#pocket-paws" },
-        { label: "Zoo Garden", url: "https://jorj2026.github.io/PetSim/games/zoogarden/index.html" },
-      ] },
-    { day: 3,  title: "Build Sims & Jollywobble", url: "", icon: "🛠️",
-      blurb: "Six simulators and The Grumble of Jollywobble Hollow: pick any one below.",
-      links: [
-        { label: "Layer Shift", url: "https://jorj2026.github.io/3DPSim/layershift/" },
-        { label: "Print Lab", url: "https://jorj2026.github.io/3DPSim/printlab/" },
-        { label: "Print Farm", url: "https://jorj2026.github.io/3DPSim/printfarm/" },
-        { label: "Home Fix 3D", url: "https://jorj2026.github.io/3DPSim/homefix3d/" },
-        { label: "Offcut Workshop", url: "https://jorj2026.github.io/3DPSim/offcut-workshop/" },
-        { label: "Woodworking Sim", url: "https://jorj2026.github.io/3DPSim/woodworking-sim/" },
-        { label: "The Grumble of Jollywobble Hollow", url: "https://jorj1989c.github.io/The-Grumble-of-Jollywobble-Hollow/" },
-      ] },
+    { day: 2,  title: "Pet Simulator", icon: "🐾", blurb: "Pick a pet game to play.",
+      links: [{ label: "Critter Haven", url: "https://jorj2026.github.io/PetSim/games/critter-haven/index.html" }, { label: "Pawprint 2026", url: "https://jorj2026.github.io/PetSim/games/pawprint2026/index.html" }] },
+    { day: 3,  title: "Pet Simulator 3D", icon: "🐶", blurb: "More pet games: pick any one.",
+      links: [{ label: "Petverse 3D", url: "https://jorj2026.github.io/PetSim/#petverse3d" }, { label: "Pocket Paws", url: "https://jorj2026.github.io/PetSim/#pocket-paws" }] },
     { day: 4,  title: "Frostbite Frenzy", url: "https://jorj1989f.github.io/FrostbiteFrenzy/", icon: "🥶", blurb: "" },
     { day: 5,  title: "'Tis the Season", url: "https://jorj1989d.github.io/Tis-the-Season/", icon: "🎄", blurb: "" },
-    { day: 6,  title: "Animation Studios", url: "", icon: "🎬",
-      blurb: "Four creative studios to try: pick any one below.",
-      links: [
-        { label: "Clay Studio", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudio/index.html" },
-        { label: "Clay Studio Max", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudiomax/index.html" },
-        { label: "Clay Studio Max (PC)", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudiomax/pc.html" },
-        { label: "Origami Studio", url: "https://jorj1989g.github.io/AnimationStudios/apps/origamistudio/index.html" },
-      ] },
+    { day: 6,  title: "Clay Studio", icon: "🎬", blurb: "Make clay animation: pick a studio.",
+      links: [{ label: "Clay Studio", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudio/index.html" }, { label: "Clay Studio Max", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudiomax/index.html" }, { label: "Clay Studio Max (PC)", url: "https://jorj1989g.github.io/AnimationStudios/apps/claystudiomax/pc.html" }] },
     { day: 7,  title: "Jingle Jungle Jam", url: "https://jorj1989a.github.io/JingleJungleJam/", icon: "🎵", blurb: "" },
-    { day: 8,  title: "Game 8",  url: "", icon: "🏆", blurb: "" },
-    { day: 9,  title: "Game 9",  url: "", icon: "⛄", blurb: "" },
-    { day: 10, title: "Game 10", url: "", icon: "🦌", blurb: "" },
-    { day: 11, title: "Game 11", url: "", icon: "🎮", blurb: "" },
-    { day: 12, title: "Game 12", url: "", icon: "🕹️", blurb: "" },
-    { day: 13, title: "Game 13", url: "", icon: "🎲", blurb: "" },
-    { day: 14, title: "Game 14", url: "", icon: "🧩", blurb: "" },
-    { day: 15, title: "Game 15", url: "", icon: "🎯", blurb: "" },
-    { day: 16, title: "Game 16", url: "", icon: "🃏", blurb: "" },
-    { day: 17, title: "Game 17", url: "", icon: "👾", blurb: "" },
-    { day: 18, title: "Game 18", url: "", icon: "🏆", blurb: "" },
-    { day: 19, title: "Game 19", url: "", icon: "🎁", blurb: "" },
-    { day: 20, title: "Game 20", url: "", icon: "⭐", blurb: "" },
+    { day: 8,  title: "3D Printing Sims", icon: "🖨️", blurb: "Print, layer and learn: pick one.",
+      links: [{ label: "Layer Shift", url: "https://jorj2026.github.io/3DPSim/layershift/" }, { label: "Print Lab", url: "https://jorj2026.github.io/3DPSim/printlab/" }] },
+    { day: 9,  title: "Workshop Sims", icon: "🛠️", blurb: "Fix it and build it: pick one.",
+      links: [{ label: "Home Fix 3D", url: "https://jorj2026.github.io/3DPSim/homefix3d/" }, { label: "Offcut Workshop", url: "https://jorj2026.github.io/3DPSim/offcut-workshop/" }] },
+    { day: 10, title: "The Grumble of Jollywobble Hollow", url: "https://jorj1989c.github.io/The-Grumble-of-Jollywobble-Hollow/", icon: "👹", blurb: "" },
+    { day: 11, title: "Origami Studio", url: "https://jorj1989g.github.io/AnimationStudios/apps/origamistudio/index.html", icon: "🦢", blurb: "" },
+    { day: 12, title: "Sunday Driver", url: "https://jorj1989g.github.io/SundayDriver/", icon: "🚗", blurb: "" },
+    { day: 13, title: "Elk River Harvest", url: "https://jorj1989g.github.io/ElkRiverHarvest/", icon: "🦌", blurb: "" },
+    { day: 14, title: "Library", url: "https://jorj1989g.github.io/Library/", icon: "📚", blurb: "" },
+    { day: 15, title: "Ridgeline Roads", url: "https://jorj1989g.github.io/RidgelineRoads/", icon: "🏔️", blurb: "" },
+    { day: 16, title: "Random Gift", url: "https://jorj1989e.github.io/RandomGift/", icon: "🎁", blurb: "" },
+    { day: 17, title: "Zoo Garden", url: "https://jorj2026.github.io/PetSim/games/zoogarden/index.html", icon: "🦁", blurb: "" },
+    { day: 18, title: "Print Farm", url: "https://jorj2026.github.io/3DPSim/printfarm/", icon: "🏭", blurb: "" },
+    { day: 19, title: "Woodworking Sim", url: "https://jorj2026.github.io/3DPSim/woodworking-sim/", icon: "🪵", blurb: "" },
+    { day: 20, title: "I Love You", url: "", icon: "❤️", message: true, blurb: "" },
   ];
   const LAST_DAY = GAMES.length; // 20
   // Season window: drawer 1 unlocks on December 5, drawer 20 on December 24,
@@ -4566,8 +4546,10 @@ body:not(.g2) .mug .steam { display: none; }
     $("tagTitle").textContent = g.title;
     const play = $("tagPlay"), links = $("tagLinks"); links.textContent = "";
     for (const l of g.links || []) { const a = document.createElement("a"); a.className = "tag-btn tag-link"; a.href = l.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "▶ " + l.label; links.appendChild(a); }
-    play.style.display = g.links ? "none" : "";
-    if (g.links) {
+    play.style.display = g.links || g.message ? "none" : "";
+    if (g.message) {
+      $("tagText").textContent = g.blurb || "";
+    } else if (g.links) {
       $("tagText").textContent = g.blurb || "";
     } else if (g.url) {
       $("tagText").textContent = g.blurb || "Your game is ready. Good luck!";

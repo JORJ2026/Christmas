@@ -137,3 +137,6 @@ The advent calendar is the site root (`/`) and Frostbound is drawer 1 at `/frost
 
 ### v2.4.7
 - Calendar day 7: Jingle Jungle Jam.
+
+## v2.5.0 — Every calendar day filled
+Days 1 to 19 each hold one or two games (the earlier multi-game drawers were split up), and day 20 says I Love You.
