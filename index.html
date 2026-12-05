@@ -18,6 +18,9 @@
 <meta name="theme-color" content="#0b1430" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <style>
+  html.clay canvas { filter: saturate(1.35) contrast(1.06) brightness(1.04); translate: var(--cx,0) var(--cy,0); rotate: var(--cr,0); }
+  html.clay body::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:5; mix-blend-mode:multiply; opacity:.35; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.035 .6' numOctaves='3'/><feColorMatrix values='0 0 0 0 .75  0 0 0 0 .68  0 0 0 0 .62  0 0 0 .9 0'/></filter><rect width='220' height='220' filter='url(%23f)'/></svg>"); }
+
   html, body { margin: 0; height: 100%; background: #060c20; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: fixed; width: 100%; }
   #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #060c20; color: #cfe3ff; font: 600 20px system-ui; align-items: center; justify-content: center; flex-direction: column; text-align: center; gap: 14px; padding: 24px }
   #rotate i { font-size: 64px; font-style: normal; animation: rot 2.4s ease-in-out infinite }

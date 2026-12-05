@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Adventures</title>
   <style>
+/* ---- Claymation mode ---- */
+body.clay #stage { filter: saturate(1.45) contrast(1.08) brightness(1.05) sepia(.08); translate: var(--cx, 0) var(--cy, 0); rotate: var(--cr, 0); }
+body.clay .grain { opacity: .55 !important; mix-blend-mode: multiply; }
+body.clay::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 40; mix-blend-mode: multiply; opacity: .32; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='f'><feTurbulence type='fractalNoise' baseFrequency='.035 .6' numOctaves='3'/><feColorMatrix values='0 0 0 0 .75  0 0 0 0 .68  0 0 0 0 .62  0 0 0 .9 0'/></filter><rect width='220' height='220' filter='url(%23f)'/></svg>"); }
+body.clay .hud-btn[aria-pressed="true"] { background: rgba(200, 110, 60, .95); }
+@media (prefers-reduced-motion: reduce) { body.clay #stage { translate: none; rotate: none; } }
 /* =========================================================
    Adventures — styles
    Scene is authored at 1400 × 1000 and scaled to fit.
@@ -2103,6 +2109,7 @@ body:not(.g2) .mug .steam { display: none; }
       <div class="brand-sub" id="status">Loading…</div>
     </div>
     <div class="hud-buttons">
+      <button class="hud-btn" id="clayBtn" type="button" aria-pressed="false" title="Claymation mode">🧸</button>
       <button class="hud-btn" id="darkBtn" type="button" aria-pressed="false" title="Cozy dark mode">🌙</button>
       <button class="hud-btn" id="soundBtn" type="button" aria-pressed="true" title="Sound">🔊</button>
       <button class="hud-btn" id="gfxBtn" type="button" aria-expanded="false" title="Graphics &amp; settings">⚙</button>
@@ -2116,8 +2123,9 @@ body:not(.g2) .mug .steam { display: none; }
     </div>
     <div class="modes" id="modes" role="radiogroup" aria-label="Graphics quality"></div>
     <div class="panel-sep"></div>
-    <!-- Preview mode is hidden so nobody can skip the dates. Remove style="display:none" to bring it back for testing. -->
-    <label class="opt" style="display:none"><input type="checkbox" id="previewToggle" /> <span>Preview mode: unlock every drawer</span></label>
+    <!-- Unlock all is shared with the game (localStorage frostbound:unlockAll). -->
+    <label class="opt"><input type="checkbox" id="previewToggle" /> <span>Unlock all: every drawer, level, mode and setting</span></label>
+    <label class="opt"><input type="checkbox" id="clayToggle" /> <span>Claymation mode (stop-motion clay look)</span></label>
     <label class="opt"><input type="checkbox" id="motionToggle" checked /> <span>Camera follows mouse</span></label>
     <label class="opt"><input type="checkbox" id="musicToggle" checked /> <span>Music box (Silent Night)</span></label>
     <button type="button" class="panel-btn" id="resetBtn">Close all drawers</button>
@@ -4593,7 +4601,7 @@ body:not(.g2) .mug .steam { display: none; }
   function updateStatus() {
     const s = $("status");
     const d = dateInfo();
-    if ($("previewToggle").checked) { s.textContent = "Preview mode: every drawer unlocked"; return; }
+    if ($("previewToggle").checked) { s.textContent = "Unlock all: everything is open"; return; }
     if (!d.dec || d.day < START_DATE) { s.textContent = `The drawers open December ${START_DATE}`; return; }
     if (d.day > END_DATE) { s.textContent = `The drawers are closed until next December ${START_DATE}`; return; }
     const todays = d.day - START_DATE + 1;            // today's drawer number
@@ -4655,7 +4663,27 @@ body:not(.g2) .mug .steam { display: none; }
     store.set("advHouse.music", musicOn);
     if (musicOn) { ensureAudio(); if (actx) scheduleMusic(0.5); } else clearTimeout(musicTimer);
   });
-  $("previewToggle").addEventListener("change", () => { updateStatus(); toast($("previewToggle").checked ? "Preview mode on: all drawers unlocked" : "Preview mode off"); });
+  $("previewToggle").addEventListener("change", () => {
+    const on = $("previewToggle").checked; try { localStorage.setItem("frostbound:unlockAll", JSON.stringify(on)); } catch (_) { /* no storage */ }
+    refreshCells(); updateStatus(); toast(on ? "Unlocked: every drawer, level, mode and setting" : "Unlock all off");
+  });
+  // ---- Claymation mode: matte saturated plasticine colour, thumbprint grain and an 8 fps stop-motion boil
+  let clayTimer = 0;
+  function setClay(on, quiet) {
+    body.classList.toggle("clay", on); root.classList.toggle("clay", on);
+    $("clayBtn").setAttribute("aria-pressed", String(on)); $("clayToggle").checked = on;
+    try { localStorage.setItem("frostbound:clay", JSON.stringify(on)); } catch (_) { /* no storage */ }
+    if (on && !clayTimer) clayTimer = setInterval(() => {
+      const r = () => (Math.random() - 0.5);
+      root.style.setProperty("--cx", (r() * 3).toFixed(2) + "px"); root.style.setProperty("--cy", (r() * 3).toFixed(2) + "px"); root.style.setProperty("--cr", (r() * 0.4).toFixed(2) + "deg");
+    }, 125);
+    else if (!on && clayTimer) { clearInterval(clayTimer); clayTimer = 0; ["--cx", "--cy", "--cr"].forEach((k) => root.style.removeProperty(k)); }
+    if (!quiet) toast(on ? "Claymation mode on" : "Claymation mode off");
+  }
+  $("clayBtn").addEventListener("click", () => { ensureAudio(); sfx.click(); setClay(!body.classList.contains("clay")); });
+  $("clayToggle").addEventListener("change", () => setClay($("clayToggle").checked));
+  try { if (JSON.parse(localStorage.getItem("frostbound:clay")) === true) setClay(true, true); } catch (_) { /* none */ }
+  try { if (JSON.parse(localStorage.getItem("frostbound:unlockAll")) === true) { $("previewToggle").checked = true; refreshCells(); updateStatus(); } } catch (_) { /* none */ }
   $("replayBtn").addEventListener("click", () => {
     store.set("advHouse.seenIntro", false);
     location.reload();

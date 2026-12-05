@@ -122,7 +122,7 @@ export class GameShell implements Scene {
         const it = d.shop?.find((s) => s.id === id);
         if (it) {
           const own = p.owned[it.id] ?? 0;
-          if (p.coins >= it.cost * (own + 1) && own < (it.max ?? 1)) { p.coins -= it.cost * (own + 1); p.owned[it.id] = own + 1; e.audio.sfx('upgrade'); this.persist(); } else e.audio.sfx('error');
+          if ((p.coins >= it.cost * (own + 1) || e.settings.unlockAll) && own < (it.max ?? 1)) { if (!e.settings.unlockAll) p.coins -= it.cost * (own + 1); p.owned[it.id] = own + 1; e.audio.sfx('upgrade'); this.persist(); } else e.audio.sfx('error');
         }
         break;
       }
@@ -192,7 +192,7 @@ export class GameShell implements Scene {
         for (let i = 0; i < this.totalLevels; i++) {
           const c = i % cols, r = Math.floor(i / cols);
           const x = 60 + c * (bw + 14), y = 120 + r * (bh2 + 12);
-          const open = i <= p.unlocked;
+          const open = i <= p.unlocked || e.settings.unlockAll;
           if (e.input.mx > x && e.input.mx < x + bw && e.input.my > y && e.input.my < y + bh2) this.hoverLevel = i;
           ui.button(g, e, `lv${i}`, x, y, bw, bh2, open ? `${i < d.campaignLevels ? i + 1 : '★'}` : '🔒', { enabled: open, size: 24, color: i >= d.campaignLevels ? '#7a3a9a' : undefined });
           if (open && bh2 >= 70) stars(g, x + bw / 2 - 22, y + bh2 - 14, p.stars[i], 3, 6);

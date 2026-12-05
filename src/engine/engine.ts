@@ -2,9 +2,20 @@ import { W, H, Tweens } from './util';
 import { Input, mountTouchControls } from './input';
 import { AudioEngine, THEMES } from './audio';
 import { FX, SnowField } from './fx';
-import { Settings, loadSettings, saveSettings } from './save';
+import { Settings, loadSettings, saveSettings, save } from './save';
 import { setColorblind, vignette } from './gfx';
 import { pill, panel } from './ui';
+
+let clayTimer = 0;
+/** Claymation look: matte, saturated plasticine colour plus an 8 fps stop-motion "boil" wobble. */
+export function applyClay(on: boolean) {
+  document.documentElement.classList.toggle('clay', on);
+  if (on && !clayTimer) clayTimer = window.setInterval(() => {
+    const r = () => (Math.random() - 0.5);
+    document.documentElement.style.setProperty('--cx', `${(r() * 2.2).toFixed(2)}px`); document.documentElement.style.setProperty('--cy', `${(r() * 2.2).toFixed(2)}px`); document.documentElement.style.setProperty('--cr', `${(r() * 0.5).toFixed(2)}deg`);
+  }, 125);
+  else if (!on && clayTimer) { clearInterval(clayTimer); clayTimer = 0; }
+}
 
 export interface Scene {
   enter?(): void;
@@ -66,6 +77,7 @@ export class Engine {
     this.input.setBindings(s.keys);
     this.fx.reduced = s.reducedMotion;
     setColorblind(s.colorblind);
+    save.set('clay', s.clay); save.set('unlockAll', s.unlockAll); applyClay(s.clay);
     saveSettings(s);
   }
   autoPause() { if (this.scene && (this.scene as any).pausable) this.paused = true; }

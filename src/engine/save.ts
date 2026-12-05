@@ -22,15 +22,16 @@ export const save = {
 export interface Settings {
   master: number; music: number; sfx: number;
   reducedMotion: boolean; colorblind: boolean; quality: 'high' | 'low'; gfx: 'potato' | 'low' | 'medium' | 'high' | 'ultra' | 'super';
-  difficulty: 'easy' | 'normal' | 'hard'; shake: boolean; showFps: boolean;
+  difficulty: 'easy' | 'normal' | 'hard'; shake: boolean; showFps: boolean; clay: boolean; unlockAll: boolean;
   keys: Record<string, string[]>;
 }
 export const defaultSettings = (): Settings => ({
   master: 0.8, music: 0.6, sfx: 0.8, reducedMotion: false, colorblind: false, quality: 'high', gfx: 'medium',
-  difficulty: 'normal', shake: true, showFps: false, keys: {},
+  difficulty: 'normal', shake: true, showFps: false, clay: false, unlockAll: false, keys: {},
 });
 export function loadSettings(): Settings {
   const s = { ...defaultSettings(), ...save.get<Partial<Settings>>('settings', {}) };
+  s.clay = save.get<boolean>('clay', s.clay); s.unlockAll = save.get<boolean>('unlockAll', s.unlockAll); // shared with the advent calendar
   if (!save.get<boolean>('gfxMedium', false)) { save.set('gfxMedium', true); if (s.gfx === 'ultra') { s.gfx = 'medium'; save.set('settings', s); } } // one-time move to the new Medium default
   return s;
 }

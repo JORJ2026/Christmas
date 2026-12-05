@@ -105,6 +105,8 @@ class Hub implements Scene {
       else if (id === 'ql') { s.quality = s.quality === 'high' ? 'low' : 'high'; e.applySettings(); }
       else if (id === 'diff') { s.difficulty = s.difficulty === 'easy' ? 'normal' : s.difficulty === 'normal' ? 'hard' : 'easy'; e.applySettings(); }
       else if (id === 'resetkeys') { s.keys = {}; e.applySettings(); }
+      else if (id === 'clay') { s.clay = !s.clay; e.applySettings(); }
+      else if (id === 'unlock') { s.unlockAll = !s.unlockAll; e.applySettings(); e.say(s.unlockAll ? 'Everything unlocked' : 'Unlock everything off'); }
       else if (id === 'shake') { s.shake = !s.shake; e.applySettings(); }
       else if (id === 'fps') { s.showFps = !s.showFps; e.applySettings(); }
       else if (id === 'resetall') { if (this.confirmReset > 0) { for (const g of GAMES) save.clear('game:' + g.id); save.clear('forge:gallery'); this.confirmReset = 0; e.say('All game progress erased'); } else this.confirmReset = 4; }
@@ -199,11 +201,11 @@ class Hub implements Scene {
   }
   drawSettings(g: CanvasRenderingContext2D) {
     const e = this.e, s = e.settings, ui = this.ui;
-    const px = 120, py = 96, pw = W - 240, ph = 610;
+    const px = 120, py = 96, pw = W - 240, ph = 620;
     panel(g, px, py, pw, ph, 0.9);
     navBar(g, px, py, pw, 'Settings');
     ui.button(g, e, 'close', px + pw - 110, py + 8, 96, 36, 'Done', { size: 16 });
-    const L = px + 24, LW = 470, rh = 38;
+    const L = px + 24, LW = 470, rh = 34;
     let y = py + 80;
     sectionHeader(g, L, y - 8, 'Sound'); y += 4; group(g, L, y, LW, 3, rh);
     const slider = (id: 'master' | 'music' | 'sfx', label: string, yy: number) => {
@@ -216,9 +218,10 @@ class Hub implements Scene {
     sectionHeader(g, L, y - 8, 'Gameplay'); y += 4; group(g, L, y, LW, 4, rh);
     ui.toggle(g, e, 'rm', L, y, 'Reduced motion', s.reducedMotion, LW, rh); ui.toggle(g, e, 'cb', L, y + rh, 'Colorblind-safe colors', s.colorblind, LW, rh);
     ui.toggle(g, e, 'shake', L, y + rh * 2, 'Screen shake', s.shake, LW, rh); ui.toggle(g, e, 'fps', L, y + rh * 3, 'FPS counter', s.showFps, LW, rh); y += rh * 4 + 30;
-    sectionHeader(g, L, y - 8, 'Display'); y += 4; group(g, L, y, LW, 4, rh);
+    sectionHeader(g, L, y - 8, 'Display'); y += 4; group(g, L, y, LW, 6, rh);
     ui.row(g, e, 'ql', L, y, 'Quality', s.quality, LW, rh); ui.row(g, e, 'diff', L, y + rh, 'Difficulty', s.difficulty, LW, rh);
     ui.row(g, e, 'gfx', L, y + rh * 2, '3D graphics', GFX_NAMES[s.gfx] ?? s.gfx, LW, rh); ui.row(g, e, 'dm', L, y + rh * 3, 'Default mode', default3d() ? '3D' : '2D', LW, rh);
+    ui.toggle(g, e, 'clay', L, y + rh * 4, 'Claymation look', s.clay, LW, rh); ui.toggle(g, e, 'unlock', L, y + rh * 5, 'Unlock everything', s.unlockAll, LW, rh);
     const R = L + LW + 30, RW = pw - LW - 78; y = py + 80;
     sectionHeader(g, R, y - 8, 'Key bindings'); y += 4; group(g, R, y, RW, ACTIONS.length, 40);
     ACTIONS.forEach((a, i) => ui.row(g, e, `key:${a}`, R, y + i * 40, a[0].toUpperCase() + a.slice(1), this.rebind === a ? 'press a key…' : e.input.bindings[a].map(keyName).join(' / '), RW, 40));

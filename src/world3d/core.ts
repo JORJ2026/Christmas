@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine';
-import { saveSettings } from '../engine/save';
+import { saveSettings, save } from '../engine/save';
 import { isCoarse, isMobile } from '../engine/device';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -106,6 +106,16 @@ export function makeSnowman(o: { hat?: 'top' | 'santa' | 'beanie' | 'none'; scar
   outline(g); g.scale.setScalar(s); return g;
 }
 
+let clayTex: THREE.CanvasTexture | null = null;
+/** Plasticine surface: soft pits plus thumb-print ridges, used as colour and bump. */
+function clayTexture() {
+  if (clayTex) return clayTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#f4f0ec'; g.fillRect(0, 0, 256, 256);
+  let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { const x = r() * 256, y = r() * 256, rx = 10 + r() * 22, ry = rx * (0.6 + r() * 0.3), rot = r() * 3; for (let k = 0; k < 4; k++) { g.strokeStyle = `rgba(150,130,120,${0.07 + r() * 0.06})`; g.lineWidth = 1.4; for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { g.beginPath(); g.ellipse(x + ox, y + oy, rx * (1 - k * 0.2), ry * (1 - k * 0.2), rot, 0.4, 5.6); g.stroke(); } } }
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,100,90,${0.05 + r() * 0.1})`; g.beginPath(); g.arc(r() * 256, r() * 256, 0.6 + r() * 1.4, 0, TAU); g.fill(); }
+  clayTex = new THREE.CanvasTexture(c); clayTex.wrapS = clayTex.wrapT = THREE.RepeatWrapping; clayTex.colorSpace = THREE.SRGBColorSpace; return clayTex;
+}
 let paintTex: THREE.CanvasTexture | null = null;
 /** Soft hand-painted brush strokes with a felt-like weave, tiled; multiplies the base colour. */
 function paintTexture() {
@@ -447,6 +457,7 @@ export class World {
   };
   /** Hand-made, storybook feel: matte felt-like materials, warm tones, soft vignette and grain. */
   cozy() {
+    const clay = save.get<boolean>('clay', false); if (clay) { this.sun.shadow.radius = 5; this.sun.intensity *= 0.9; }
     const seen = new Set<THREE.Material>(), soft = new Map<string, THREE.BufferGeometry>();
     this.scene.traverse((o) => {
       const me = o as THREE.Mesh;
@@ -458,7 +469,12 @@ export class World {
       for (const mat of Array.isArray(m) ? m : [m]) {
         if (seen.has(mat)) continue; seen.add(mat);
         const sm = mat as THREE.MeshStandardMaterial;
-        if (sm.isMeshStandardMaterial) { sm.roughness = Math.max(sm.roughness, 0.78); sm.metalness = Math.min(sm.metalness, 0.12); sm.envMapIntensity = 0.4; if (!sm.map && !sm.vertexColors && this.gfx.detail >= 0.3 && !(o as THREE.Mesh).userData.glow) { sm.map = paintTexture(); if (!sm.bumpMap) { sm.bumpMap = paintTexture(); sm.bumpScale = 0.6; } } sm.needsUpdate = true; if (sm.color && !sm.vertexColors && !(o as THREE.Mesh).userData.glow) sm.color.lerp(new THREE.Color(0xffe6c8), 0.07); }
+        if (sm.isMeshStandardMaterial && clay) { // Blender-style plasticine: matte, saturated, thumb-printed, soft shadows
+          sm.roughness = 0.95; sm.metalness = 0; sm.envMapIntensity = 0.3;
+          if (sm.color && !sm.vertexColors) { const hsl = { h: 0, s: 0, l: 0 }; sm.color.getHSL(hsl); sm.color.setHSL(hsl.h, Math.min(1, hsl.s * 1.25 + 0.04), Math.min(0.92, hsl.l * 1.06)); }
+          if (!sm.vertexColors) { if (!sm.map) sm.map = clayTexture(); }
+          if (!sm.bumpMap) { sm.bumpMap = clayTexture(); sm.bumpScale = 1.4; } sm.needsUpdate = true;
+        } else if (sm.isMeshStandardMaterial) { sm.roughness = Math.max(sm.roughness, 0.78); sm.metalness = Math.min(sm.metalness, 0.12); sm.envMapIntensity = 0.4; if (!sm.map && !sm.vertexColors && this.gfx.detail >= 0.3 && !(o as THREE.Mesh).userData.glow) { sm.map = paintTexture(); if (!sm.bumpMap) { sm.bumpMap = paintTexture(); sm.bumpScale = 0.6; } } sm.needsUpdate = true; if (sm.color && !sm.vertexColors && !(o as THREE.Mesh).userData.glow) sm.color.lerp(new THREE.Color(0xffe6c8), 0.07); }
       }
     });
     if (!this.root.querySelector('.cozy')) {
