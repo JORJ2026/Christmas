@@ -15,6 +15,8 @@ export function smash3d(): Mode3D {
     id: 'smash', title: 'Snowman Smash',
     opts: { size: 440, seg: 150, amp: 30, flat: 75, trees: 520, villages: 3, treeClear: 62 },
     help: ['An open snowfield, a dozen forts and an army of angry snowmen.', 'WASD move · Space jump · Shift sprint · Mouse aim · Click throw', 'R: Snow Bomb (5 ammo) · Walk over snow piles to refill', `Survive ${WAVES} waves. Waves 4 and 8 bring the Frost King.`],
+    mobileHelp: ['Left thumb: move · Right side: drag to aim', 'FIRE throws (hold to keep throwing, aim assist helps) · BOMB = Snow Bomb', 'Walk over glowing snow piles to refill ammo.', `Survive ${WAVES} waves. Waves 4 and 8 bring the Frost King.`],
+    touch: [{ label: 'FIRE', code: 'Mouse0' }, { label: 'JUMP', code: 'Space' }, { label: 'BOMB', code: 'KeyR' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) {
       w = world; w.dbg.pl = () => pl; reset();
       w.e.music('smash', 0.5);
@@ -73,7 +75,7 @@ export function smash3d(): Mode3D {
     throwCd -= dt; bombCd -= dt; inv -= dt;
     // shooting
     if ((w.click(0) || (w.mouse[0] && throwCd <= 0)) && throwCd <= 0 && ammo > 0) {
-      w.aimDir(tmp); tmp.y += 0.07; tmp.normalize(); const o = pl.pos.clone(); o.y += 2.0; o.addScaledVector(tmp, 0.9); throwBall('p', o, tmp, 36, 1); ammo--; throwCd = 0.28; w.sfx('throw', 1 + Math.random() * 0.2);
+      w.aimDir(tmp); tmp.y += 0.07; tmp.normalize(); if (w.touch) { let bd = 0.965, bf: Foe | null = null; for (const f of foes) { tmp2.set(f.g.position.x - pl.pos.x, f.g.position.y + f.hitH * 0.7 - (pl.pos.y + 2), f.g.position.z - pl.pos.z); const dd = tmp2.length(); tmp2.normalize(); const dot = tmp2.dot(tmp); if (dot > bd && dd < 70) { bd = dot; bf = f; } } if (bf) { tmp2.set(bf.g.position.x - pl.pos.x, bf.g.position.y + bf.hitH * 0.7 - (pl.pos.y + 2) + 0.5 * 20 * Math.pow(Math.hypot(bf.g.position.x - pl.pos.x, bf.g.position.z - pl.pos.z) / 36, 2), bf.g.position.z - pl.pos.z).normalize(); tmp.lerp(tmp2, 0.7).normalize(); } } const o = pl.pos.clone(); o.y += 2.0; o.addScaledVector(tmp, 0.9); throwBall('p', o, tmp, 36, 1); ammo--; throwCd = 0.28; w.sfx('throw', 1 + Math.random() * 0.2);
       const arm = pl.body.userData.armR as THREE.Object3D | undefined; if (arm) arm.rotation.z = -2.4;
     } else if (w.click(0) && ammo <= 0) { w.sfx('error'); w.toast('Out of snowballs — find a glowing snow pile', 1200); }
     const arm = pl.body.userData.armR as THREE.Object3D | undefined; if (arm) arm.rotation.z += (-1.0 - arm.rotation.z) * Math.min(1, dt * 9);

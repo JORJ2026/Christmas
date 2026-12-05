@@ -5,6 +5,7 @@ import { pal, sky, drawSnowman, drawTree, village, stringLights } from './engine
 import { Ui, text, panel, stars, wrap } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
 import { saveSettings, save } from './engine/save';
+import { isMobile, isIOS, isStandalone } from './engine/device';
 declare const __APP_VERSION__: string;
 const GFX_ORDER = ['potato', 'low', 'medium', 'high', 'ultra', 'super'] as const;
 const GFX_NAMES: Record<string, string> = { potato: 'Potato', low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra', super: 'Supercomputer' };
@@ -160,11 +161,13 @@ class Hub implements Scene {
 function boot() {
   const root = document.getElementById('app')!;
   const engine = new Engine(root);
+  if (isMobile && !save.get<boolean>('gfx:init', false)) { engine.settings.gfx = 'medium'; save.set('gfx:init', true); saveSettings(engine.settings); }
   (window as any).__frostbound = { engine, shell: null, GAMES };
   const hub = new Hub(engine);
   engine.setScene(hub);
   engine.start();
   (window as any).__fbReady = true; document.getElementById('boot')?.remove();
+  if (isIOS && !isStandalone && !save.get<boolean>('tip:ios', false)) { save.set('tip:ios', true); engine.say('Tip: Share → Add to Home Screen for full-screen play'); }
   const h = location.hash.replace('#', '');
   if (GAMES.some((g) => g.id === h)) void hub.open(h);
   else if (/3d$/.test(h) && GAMES.some((g) => g.id === h.slice(0, -2))) void hub.open3d(h.slice(0, -2));

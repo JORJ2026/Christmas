@@ -26,7 +26,7 @@ export class Engine {
   paused = false;
   autoPaused = false;
   shakeAmt = 0; hitstopT = 0;
-  acc = 0; last = 0; frames = 0; fps = 60; fpsAcc = 0; frameMs = 0;
+  touchOn = false; acc = 0; last = 0; frames = 0; fps = 60; fpsAcc = 0; frameMs = 0;
   onQuitGame: (() => void) | null = null;
   fade = 0;
   root: HTMLElement;
@@ -43,12 +43,13 @@ export class Engine {
     mountTouchControls(this.input, root);
     this.applySettings();
     const unlock = () => this.audio.unlock();
-    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock);
+    window.addEventListener('pointerdown', unlock); window.addEventListener('keydown', unlock); window.addEventListener('touchend', unlock, { passive: true }); window.addEventListener('click', unlock);
     const resize = () => {
-      const s = Math.min(window.innerWidth / W, window.innerHeight / H);
+      const vv = window.visualViewport, iw = vv?.width ?? window.innerWidth, ih = vv?.height ?? window.innerHeight, s = Math.min(iw / W, ih / H);
       this.canvas.style.width = `${W * s}px`; this.canvas.style.height = `${H * s}px`;
     };
-    window.addEventListener('resize', resize); resize();
+    window.addEventListener('resize', resize); window.addEventListener('orientationchange', () => setTimeout(resize, 150)); window.visualViewport?.addEventListener('resize', resize); resize();
+    document.addEventListener('gesturestart', (e) => e.preventDefault()); document.addEventListener('dblclick', (e) => e.preventDefault());
     document.addEventListener('visibilitychange', () => { if (document.hidden) { this.autoPause(); void this.audio.ctx?.suspend(); } else void this.audio.ctx?.resume(); });
     this.canvas.tabIndex = 0; this.showFps = this.settings.showFps;
     window.addEventListener('blur', () => this.autoPause());
@@ -101,6 +102,7 @@ export class Engine {
     requestAnimationFrame(frame);
   }
   tick(dt: number) {
+    const act = !!(this.scene as { touchActive?: () => boolean } | null)?.touchActive?.(); if (act !== this.touchOn) { this.touchOn = act; document.body.classList.toggle('playing', act); }
     this.input.beginTick();
     const kb = this.input.keyBuf;
     if (kb.has('KeyM')) { this.muted = !this.muted; this.applySettings(); this.say(this.muted ? 'Sound off (M)' : 'Sound on (M)'); }

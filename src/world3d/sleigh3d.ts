@@ -18,6 +18,8 @@ export function sleigh3d(): Mode3D {
     id: 'sleigh', title: 'Midnight Sleigh',
     opts: { size: 1700, seg: 220, amp: 70, flat: 90, trees: 1500, villages: 0, treeClear: 60, fog: 0.0026 },
     help: ['Fly the sleigh anywhere in a huge snowy night. Deliver presents down glowing chimneys before dawn.', 'Mouse steer (or WASD / arrows) · Shift boost · S brake · Click fire star bolts · Space drop a gift', `Deliver ${GOAL} gifts. Storm wraiths hunt you, so shoot them down.`, 'Fly low over a lit beam and press Space. Do not scrape the ground!'],
+    mobileHelp: ['Left thumb: steer and pitch · Right side: drag to steer too', 'FIRE shoots star bolts (hold) · GIFT drops a present · BOOST speeds up', 'Fly low over a golden beam, then tap GIFT. Do not scrape the ground!', `Deliver ${GOAL} gifts before dawn.`],
+    touch: [{ label: 'FIRE', code: 'Mouse0' }, { label: 'GIFT', code: 'Space' }, { label: 'BOOST', code: 'ShiftLeft' }],
     init(world) { w = world; w.dbg.pos = () => pos; build(); reset(); w.e.music('sleigh', 0.5); },
     update(dt) { tick(dt); },
   };
@@ -64,7 +66,7 @@ export function sleigh3d(): Mode3D {
     // steering
     const yawIn = ((w.down('KeyA') || w.down('ArrowLeft') ? 1 : 0) - (w.down('KeyD') || w.down('ArrowRight') ? 1 : 0)) - (w.touch ? w.stick.x : 0);
     yaw -= w.lookX * 0.0021; pitch -= w.lookY * 0.0021; w.lookX = w.lookY = 0;
-    pitch += ((w.down('ArrowUp') || w.down('KeyW') ? 1 : 0) - (w.down('ArrowDown') ? 1 : 0)) * 0.9 * dt;
+    pitch += ((w.down('ArrowUp') || w.down('KeyW') ? 1 : 0) - (w.down('ArrowDown') ? 1 : 0)) * 0.9 * dt - (w.touch ? w.stick.z * 0.9 * dt : 0);
     yaw += yawIn * 1.3 * dt; pitch = clamp(pitch, -0.85, 0.85); const tgtRoll = clamp(yawIn * 0.6 + 0, -0.7, 0.7); roll += (tgtRoll - roll) * Math.min(1, dt * 4);
     const boost = w.down('ShiftLeft') || w.down('ShiftRight'), brake = w.down('KeyS') && !w.down('ArrowUp'); const tgtSp = boost ? 56 : brake ? 16 : 32; speed += (tgtSp - speed) * Math.min(1, dt * 1.5);
     fwd.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)); // sleigh model faces +z

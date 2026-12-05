@@ -1,3 +1,4 @@
+import { isCoarse } from './device';
 import { W, H } from './util';
 
 export type Action = 'left' | 'right' | 'up' | 'down' | 'jump' | 'fire' | 'alt' | 'pause';
@@ -90,7 +91,7 @@ export function keyName(code: string) {
 
 /** On-screen controls for touch devices; they feed Input.virt. */
 export function mountTouchControls(input: Input, root: HTMLElement) {
-  if (!('ontouchstart' in window) && navigator.maxTouchPoints === 0) return;
+  if (!isCoarse) return;
   const bar = document.createElement('div');
   bar.className = 'touch';
   const mk = (label: string, a: Action, cls: string) => {

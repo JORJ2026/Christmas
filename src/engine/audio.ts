@@ -16,7 +16,11 @@ export class AudioEngine {
   motif: number[] = [];
   noiseBuf: AudioBuffer | null = null;
 
+  silent: HTMLAudioElement | null = null;
   unlock() {
+    // iOS: route WebAudio through the playback session so the ringer switch does not mute the game
+    try { const nav = navigator as Navigator & { audioSession?: { type: string } }; if (nav.audioSession) nav.audioSession.type = 'playback'; } catch { /* ignore */ }
+    if (!this.silent && /iPad|iPhone|iPod/.test(navigator.userAgent)) { try { const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='); a.loop = true; a.volume = 0.01; this.silent = a; void a.play().catch(() => undefined); } catch { /* ignore */ } }
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; }
     const AC = window.AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;

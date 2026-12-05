@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Engine } from '../engine/engine';
 import { saveSettings } from '../engine/save';
+import { isCoarse, isMobile } from '../engine/device';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -39,7 +40,7 @@ export interface WorldOpts {
   noTreeAt?: (x: number, z: number) => boolean;
 }
 export interface Mode3D {
-  id: string; title: string; opts: WorldOpts; help: string[];
+  id: string; title: string; opts: WorldOpts; help: string[]; mobileHelp?: string[]; touch?: { label: string; code: string }[];
   init(w: World): void; update(dt: number): void; dispose?(): void;
 }
 export interface Obstacle { x: number; z: number; r: number; h: number }
@@ -96,27 +97,27 @@ export class World {
   parts!: THREE.Points; partData: { v: THREE.Vector3; life: number; max: number }[] = []; partPos!: Float32Array; partCol!: Float32Array;
   groundFn: ((x: number, z: number, y: number) => number | null) | null = null;
   raf = 0; last = 0; auroraMat!: THREE.ShaderMaterial; lights: THREE.Points | null = null; touch = false; testMode = false;
-  tickers: ((dt: number) => void)[] = []; onExit: () => void; gl: GfxLevel; gfx: GfxCfg; composer: EffectComposer | null = null; restart: (() => void) | null = null; lowT = 0; warned = false;
+  mobile = false; basePR = 1; prScale = 1; hudAt = 0; slowT = 0; fastT = 0; tickers: ((dt: number) => void)[] = []; onExit: () => void; gl: GfxLevel; gfx: GfxCfg; composer: EffectComposer | null = null; restart: (() => void) | null = null; lowT = 0; warned = false;
   constructor(public e: Engine, public mode: Mode3D, onExit: () => void) {
-    this.onExit = onExit; this.gl = (GFX_LEVELS.includes(e.settings.gfx) ? e.settings.gfx : 'ultra'); this.gfx = GFX[this.gl];
+    this.touch = isCoarse; this.mobile = isMobile; this.onExit = onExit; this.gl = (GFX_LEVELS.includes(e.settings.gfx) ? e.settings.gfx : 'ultra'); this.gfx = GFX[this.gl];
     this.root = document.createElement('div'); this.root.id = 'w3d';
-    this.root.style.cssText = 'position:fixed;inset:0;z-index:5;background:#0b1430;font-family:system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none';
+    this.root.style.cssText = 'position:fixed;inset:0;z-index:10;background:#0b1430;font-family:system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none';
     document.body.appendChild(this.root);
     this.renderer = new THREE.WebGLRenderer({ antialias: this.gfx.aa, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio * (this.gfx.pr > 1 ? 1 : this.gfx.pr), this.gfx.pr));
+    this.basePR = this.mobile ? Math.min(window.devicePixelRatio, this.gfx.pr + 0.5, 2.5) : Math.min(window.devicePixelRatio * (this.gfx.pr > 1 ? 1 : this.gfx.pr), this.gfx.pr); this.renderer.setPixelRatio(this.basePR);
     this.renderer.shadowMap.enabled = this.gfx.shadow > 0; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = this.gfx.bloom ? 0.95 : 1.25;
     this.renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'; this.root.appendChild(this.renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(65, 1, 0.1, this.gfx.far);
     if (this.gfx.bloom) { this.composer = new EffectComposer(this.renderer); this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.45, 0.7, 0.82)); this.composer.addPass(new OutputPass()); }
-    this.hud = document.createElement('div'); this.hud.style.cssText = 'position:absolute;inset:0;pointer-events:none;font-size:18px;text-shadow:0 2px 4px #000a';
+    this.hud = document.createElement('div'); this.hud.style.cssText = this.touch ? 'position:absolute;left:env(safe-area-inset-left);top:env(safe-area-inset-top);width:calc((100% - env(safe-area-inset-left) - env(safe-area-inset-right)) / 0.78);height:calc((100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 0.78);transform:scale(0.78);transform-origin:0 0;pointer-events:none;font-size:18px;text-shadow:0 2px 4px #000a' : 'position:absolute;inset:0;pointer-events:none;font-size:18px;text-shadow:0 2px 4px #000a';
     this.toastEl = document.createElement('div'); this.toastEl.style.cssText = 'position:absolute;left:50%;top:18%;transform:translateX(-50%);font-size:26px;font-weight:700;opacity:0;transition:opacity .3s;text-align:center;text-shadow:0 2px 6px #000';
-    this.overlay = document.createElement('div'); this.overlay.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,32,.72);text-align:center;gap:10px;padding:20px';
+    this.overlay = document.createElement('div'); this.overlay.style.cssText = 'z-index:7;overflow:auto;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,12,32,.72);text-align:center;gap:10px;padding:20px';
     this.root.append(this.hud, this.toastEl, this.overlay);
-    const menu = document.createElement('button'); menu.textContent = '☰ Menu'; menu.style.cssText = 'position:absolute;right:12px;top:12px;padding:8px 14px;font-size:15px;border-radius:10px;border:0;background:#2b3a78;color:#fff;cursor:pointer'; menu.onclick = (ev) => { ev.stopPropagation(); this.pause(); };
+    const menu = document.createElement('button'); menu.textContent = this.touch ? '☰' : '☰ Menu'; menu.style.cssText = 'position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));z-index:6;padding:' + (this.touch ? '6px 12px' : '8px 14px') + ';font-size:' + (this.touch ? 18 : 15) + 'px;-webkit-tap-highlight-color:transparent;border-radius:10px;border:0;background:#2b3a78;color:#fff;cursor:pointer'; menu.onclick = (ev) => { ev.stopPropagation(); this.pause(); };
     this.root.appendChild(menu);
     this.buildSky(); this.build(); this.bindInput();
-    this.resize(); window.addEventListener('resize', this.resize);
+    this.resize(); window.addEventListener('resize', this.resize); window.addEventListener('orientationchange', this.resize); window.visualViewport?.addEventListener('resize', this.resize);
     mode.init(this); this.showOverlay(true);
     this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
@@ -135,28 +136,46 @@ export class World {
     this.wh = (ev: WheelEvent) => { this.wheel += ev.deltaY; };
     this.pl = () => { this.locked = document.pointerLockElement === cv; if (!this.locked && this.running && !this.ended && !this.mode.opts.cursor && !this.testMode) this.pause(); };
     this.cm = (ev: Event) => ev.preventDefault();
-    window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku); cv.addEventListener('mousedown', this.md); window.addEventListener('mouseup', this.mu);
-    window.addEventListener('mousemove', this.mm); cv.addEventListener('wheel', this.wh, { passive: true }); document.addEventListener('pointerlockchange', this.pl); cv.addEventListener('contextmenu', this.cm);
+    window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku); this.root.addEventListener('mousedown', this.md); window.addEventListener('mouseup', this.mu);
+    window.addEventListener('mousemove', this.mm); this.root.addEventListener('wheel', this.wh, { passive: true }); document.addEventListener('pointerlockchange', this.pl); this.root.addEventListener('contextmenu', this.cm);
     this.bindTouch();
   }
   kd!: (e: KeyboardEvent) => void; ku!: (e: KeyboardEvent) => void; md!: (e: MouseEvent) => void; mu!: (e: MouseEvent) => void; mm!: (e: MouseEvent) => void; wh!: (e: WheelEvent) => void; pl!: () => void; cm!: (e: Event) => void;
   bindTouch() {
-    if (!('ontouchstart' in window) && navigator.maxTouchPoints === 0) return;
-    this.touch = true; const r = this.root; let sid = -1, sx = 0, sy = 0, lid = -1, lx = 0, ly = 0;
-    const stickEl = document.createElement('div'); stickEl.style.cssText = 'position:absolute;left:0;bottom:0;width:45%;height:60%'; const lookEl = document.createElement('div'); lookEl.style.cssText = 'position:absolute;right:0;top:15%;width:55%;height:55%'; r.append(stickEl, lookEl);
-    stickEl.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; ev.preventDefault(); }, { passive: false });
-    stickEl.addEventListener('touchmove', (ev) => { for (const t of Array.from(ev.changedTouches)) if (t.identifier === sid) { this.stick.x = clamp((t.clientX - sx) / 50, -1, 1); this.stick.z = clamp((t.clientY - sy) / 50, -1, 1); } ev.preventDefault(); }, { passive: false });
-    stickEl.addEventListener('touchend', () => { sid = -1; this.stick.x = this.stick.z = 0; });
-    lookEl.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; ev.preventDefault(); }, { passive: false });
-    lookEl.addEventListener('touchmove', (ev) => { for (const t of Array.from(ev.changedTouches)) if (t.identifier === lid) { this.lookX += (t.clientX - lx) * 1.4; this.lookY += (t.clientY - ly) * 1.4; lx = t.clientX; ly = t.clientY; } ev.preventDefault(); }, { passive: false });
-    const btn = (label: string, code: string, right: number, bottom: number) => {
-      const b = document.createElement('div'); b.textContent = label; b.style.cssText = `position:absolute;right:${right}px;bottom:${bottom}px;width:64px;height:64px;border-radius:32px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px`;
-      b.addEventListener('touchstart', (ev) => { this.keys.add(code); this.pressed.add(code); if (code === 'Mouse0') { this.mouse[0] = true; this.mouseClick[0] = true; } ev.preventDefault(); ev.stopPropagation(); }, { passive: false });
-      b.addEventListener('touchend', () => { this.keys.delete(code); if (code === 'Mouse0') this.mouse[0] = false; });
-      r.appendChild(b);
-    };
-    btn('JUMP', 'Space', 20, 30); btn('FIRE', 'Mouse0', 100, 100); btn('ACT', 'KeyE', 20, 110); btn('ALT', 'KeyR', 110, 24);
+    if (!this.touch) return; const r = this.root, cursor = !!this.mode.opts.cursor;
+    const mk = (css: string) => { const d = document.createElement('div'); d.style.cssText = css; return d; };
+    if (cursor) { this.bindGestures(); } else {
+      let sid = -1, sx = 0, sy = 0, lid = -1, lx = 0, ly = 0;
+      const stickEl = mk('position:absolute;left:0;bottom:0;width:42%;height:70%;z-index:2'), lookEl = mk('position:absolute;right:0;top:0;width:58%;height:100%;z-index:1');
+      const base = mk('position:absolute;width:110px;height:110px;margin:-55px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);display:none;pointer-events:none;z-index:3'), knob = mk('position:absolute;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.5);display:none;pointer-events:none;z-index:3');
+      r.append(lookEl, stickEl, base, knob);
+      const rect = () => r.getBoundingClientRect();
+      stickEl.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; sid = t.identifier; sx = t.clientX; sy = t.clientY; const q = rect(); base.style.cssText += `;display:block;left:${sx - q.left}px;top:${sy - q.top}px`; knob.style.cssText += `;display:block;left:${sx - q.left}px;top:${sy - q.top}px`; ev.preventDefault(); }, { passive: false });
+      stickEl.addEventListener('touchmove', (ev) => { for (const t of Array.from(ev.changedTouches)) if (t.identifier === sid) { const dx = clamp((t.clientX - sx) / 48, -1, 1), dz = clamp((t.clientY - sy) / 48, -1, 1); this.stick.x = Math.abs(dx) < 0.12 ? 0 : dx; this.stick.z = Math.abs(dz) < 0.12 ? 0 : dz; const q = rect(); knob.style.left = `${sx - q.left + dx * 40}px`; knob.style.top = `${sy - q.top + dz * 40}px`; } ev.preventDefault(); }, { passive: false });
+      const endStick = (ev: TouchEvent) => { for (const t of Array.from(ev.changedTouches)) if (t.identifier === sid) { sid = -1; this.stick.x = this.stick.z = 0; base.style.display = knob.style.display = 'none'; } };
+      stickEl.addEventListener('touchend', endStick); stickEl.addEventListener('touchcancel', endStick);
+      lookEl.addEventListener('touchstart', (ev) => { const t = ev.changedTouches[0]; lid = t.identifier; lx = t.clientX; ly = t.clientY; ev.preventDefault(); }, { passive: false });
+      lookEl.addEventListener('touchmove', (ev) => { for (const t of Array.from(ev.changedTouches)) if (t.identifier === lid) { this.lookX += (t.clientX - lx) * 1.5; this.lookY += (t.clientY - ly) * 1.5; lx = t.clientX; ly = t.clientY; } ev.preventDefault(); }, { passive: false });
+      const endLook = (ev: TouchEvent) => { for (const t of Array.from(ev.changedTouches)) if (t.identifier === lid) lid = -1; }; lookEl.addEventListener('touchend', endLook); lookEl.addEventListener('touchcancel', endLook);
+    }
+    const slots = [[24, 34, 82], [118, 26, 68], [24, 128, 68], [110, 112, 68]];
+    (this.mode.touch ?? (cursor ? [] : [{ label: 'JUMP', code: 'Space' }, { label: 'FIRE', code: 'Mouse0' }, { label: 'ACT', code: 'KeyE' }])).forEach((bt, i) => {
+      const [rt, bm, sz] = slots[i]; const b = mk(`position:absolute;right:calc(${rt}px + env(safe-area-inset-right));bottom:calc(${bm}px + env(safe-area-inset-bottom));width:${sz}px;height:${sz}px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.5);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:${i === 0 ? 15 : 12}px;z-index:4;-webkit-tap-highlight-color:transparent`); b.textContent = bt.label;
+      const on = (ev: Event) => { this.keys.add(bt.code); this.pressed.add(bt.code); if (bt.code === 'Mouse0') { this.mouse[0] = true; this.mouseClick[0] = true; } b.style.background = 'rgba(255,255,255,.45)'; ev.preventDefault(); ev.stopPropagation(); };
+      const off = () => { this.keys.delete(bt.code); if (bt.code === 'Mouse0') this.mouse[0] = false; b.style.background = 'rgba(255,255,255,.2)'; };
+      b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off); b.addEventListener('touchcancel', off); r.appendChild(b);
+    });
   }
+  /** One finger drags the map, a tap clicks, two fingers pinch to zoom and twist to rotate (used by cursor-mode games). */
+  bindGestures() {
+    const cv = this.renderer.domElement; let t0 = 0, sx = 0, sy = 0, lx = 0, ly = 0, moved = false, pd = 0, pa = 0, two = false;
+    const setNdc = (x: number, y: number) => { const q = cv.getBoundingClientRect(); this.mx = x - q.left; this.my = y - q.top; this.ndc.set((this.mx / q.width) * 2 - 1, -(this.my / q.height) * 2 + 1); };
+    const info = (ev: TouchEvent) => { const a = ev.touches[0], b = ev.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), a: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) }; };
+    cv.addEventListener('touchstart', (ev) => { ev.preventDefault(); if (ev.touches.length === 1) { const t = ev.touches[0]; t0 = performance.now(); sx = lx = t.clientX; sy = ly = t.clientY; moved = false; two = false; setNdc(sx, sy); } else if (ev.touches.length === 2) { two = true; const i = info(ev); pd = i.d; pa = i.a; } }, { passive: false });
+    cv.addEventListener('touchmove', (ev) => { ev.preventDefault(); if (ev.touches.length >= 2) { const i = info(ev); this.wheel += (pd - i.d) * 1.1; let da = i.a - pa; da = Math.atan2(Math.sin(da), Math.cos(da)); this.lookX -= da * 220; pd = i.d; pa = i.a; two = true; return; } const t = ev.touches[0]; if (two) return; if (Math.hypot(t.clientX - sx, t.clientY - sy) > 10) moved = true; if (moved) { this.pan.x += t.clientX - lx; this.pan.y += t.clientY - ly; } lx = t.clientX; ly = t.clientY; setNdc(t.clientX, t.clientY); }, { passive: false });
+    cv.addEventListener('touchend', (ev) => { ev.preventDefault(); if (ev.touches.length === 0 && !moved && !two && performance.now() - t0 < 450) { this.mouseClick[0] = true; } if (ev.touches.length === 0) two = false; }, { passive: false });
+  }
+  pan = { x: 0, y: 0 };
   lock() { try { const p: unknown = this.renderer.domElement.requestPointerLock(); if (p && typeof (p as Promise<void>).catch === 'function') (p as Promise<void>).catch(() => undefined); } catch { /* ignore */ } }
   down(c: string) { return this.keys.has(c); }
   hit(c: string) { return this.pressed.has(c); }
@@ -168,9 +187,9 @@ export class World {
   // ---------- overlay ----------
   showOverlay(first: boolean, title?: string, lines?: string[], btns?: { label: string; fn: () => void }[]) {
     const o = this.overlay; o.innerHTML = ''; o.style.display = 'flex'; this.running = false;
-    const h = document.createElement('div'); h.style.cssText = 'font-size:44px;font-weight:800;text-shadow:0 0 24px #8cf'; h.textContent = title ?? (first ? this.mode.title + ' 3D' : 'Paused'); o.appendChild(h);
-    const p = document.createElement('div'); p.style.cssText = 'max-width:640px;line-height:1.5;font-size:17px;color:#d6e6ff'; p.innerHTML = (lines ?? (first ? this.mode.help : ['Game paused.'])).join('<br>'); o.appendChild(p);
-    const mk = (label: string, fn: () => void, primary = false) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `padding:12px 26px;font-size:20px;font-weight:700;border-radius:14px;border:0;cursor:pointer;margin:4px;background:${primary ? '#d4382f' : '#2b3a78'};color:#fff`; b.onclick = (ev) => { ev.stopPropagation(); fn(); }; o.appendChild(b); return b; };
+    const h = document.createElement('div'); h.style.cssText = `font-size:${this.touch ? 30 : 44}px;font-weight:800;text-shadow:0 0 24px #8cf`; h.textContent = title ?? (first ? this.mode.title + ' 3D' : 'Paused'); o.appendChild(h);
+    const p = document.createElement('div'); p.style.cssText = `max-width:640px;line-height:1.45;font-size:${this.touch ? 13 : 17}px;color:#d6e6ff`; p.innerHTML = (lines ?? (first ? (this.touch && this.mode.mobileHelp ? this.mode.mobileHelp : this.mode.help) : ['Game paused.'])).join('<br>'); o.appendChild(p);
+    const mk = (label: string, fn: () => void, primary = false) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `padding:${this.touch ? '9px 20px' : '12px 26px'};font-size:${this.touch ? 16 : 20}px;-webkit-tap-highlight-color:transparent;font-weight:700;border-radius:14px;border:0;cursor:pointer;margin:4px;background:${primary ? '#d4382f' : '#2b3a78'};color:#fff`; b.onclick = (ev) => { ev.stopPropagation(); fn(); }; o.appendChild(b); return b; };
     const list = btns ?? [{ label: first ? '▶ Play' : '▶ Resume', fn: () => this.resume() }, { label: `Graphics: ${this.gfx.label} ▸`, fn: () => { const i = GFX_LEVELS.indexOf(this.gl); this.e.settings.gfx = GFX_LEVELS[(i + 1) % GFX_LEVELS.length]; saveSettings(this.e.settings); this.restart?.(); } }, { label: 'Exit to menu', fn: () => this.exit() }];
     list.forEach((b, i) => mk(b.label, b.fn, i === 0)); this.e.audio.sfx('click');
   }
@@ -179,7 +198,7 @@ export class World {
   end(title: string, lines: string[], again: () => void) { this.ended = true; if (document.pointerLockElement) document.exitPointerLock(); this.showOverlay(false, title, lines, [{ label: 'Play again', fn: again }, { label: 'Exit to menu', fn: () => this.exit() }]); }
   toast(msg: string, ms = 1800) { this.toastEl.textContent = msg; this.toastEl.style.opacity = '1'; clearTimeout((this as unknown as { tt: number }).tt); (this as unknown as { tt: number }).tt = window.setTimeout(() => { this.toastEl.style.opacity = '0'; }, ms); }
   sfx(n: string, p = 1) { this.e.audio.sfx(n, p); }
-  setHud(html: string) { if (html !== this.lastHud) { this.hud.innerHTML = html; this.lastHud = html; } }
+  setHud(html: string) { if (html === this.lastHud) return; const t = performance.now(); if (this.touch && t - this.hudAt < 140) return; this.hudAt = t; this.hud.innerHTML = html; this.lastHud = html; }
   lastHud = '';
   bar(label: string, v: number, max: number, color: string) { return `<div style="margin:3px 0"><span style="display:inline-block;width:64px">${label}</span><span style="display:inline-block;width:150px;height:12px;background:#0007;border-radius:6px;vertical-align:middle;overflow:hidden"><span style="display:block;height:100%;width:${clamp(v / max, 0, 1) * 100}%;background:${color}"></span></span></div>`; }
   crosshair() { return '<div style="position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px;border:2px solid #fff9;border-radius:50%"></div>'; }
@@ -354,7 +373,7 @@ export class World {
     this.camera.position.lerp(new THREE.Vector3(tx, ty, tz), k); this.camera.lookAt(target.x, target.y + lift, target.z);
   }
   aimDir(out = new THREE.Vector3()) { return this.camera.getWorldDirection(out); }
-  resize = () => { const w = window.innerWidth, h = window.innerHeight; this.renderer.setSize(w, h, false); this.composer?.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
+  resize = () => { const q = this.root.getBoundingClientRect(), w = Math.max(2, Math.round(q.width || window.innerWidth)), h = Math.max(2, Math.round(q.height || window.innerHeight)); this.renderer.setSize(w, h, false); this.composer?.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); };
   frame = (now: number) => {
     if (this.disposed) return; this.raf = requestAnimationFrame(this.frame);
     const t0 = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
@@ -377,13 +396,18 @@ export class World {
     this.sun.position.set(cp.x - 40, 70, cp.z + 30); this.sun.target.position.set(cp.x, 0, cp.z);
     if (this.glint) (this.glint.material as THREE.PointsMaterial).opacity = 0.55 + 0.35 * Math.sin(now / 230);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    if (this.running) {
+      const fpsNow = dt > 0 ? 1 / dt : 60; if (fpsNow < 30) { this.slowT += dt; this.fastT = 0; } else if (fpsNow > 56) { this.fastT += dt; this.slowT = Math.max(0, this.slowT - dt); } else { this.slowT = Math.max(0, this.slowT - dt * 0.5); this.fastT = 0; }
+      if (this.slowT > 2.5 && this.prScale > 0.5) { this.prScale = Math.max(0.5, this.prScale * 0.82); this.applyPR(); this.slowT = 0; } else if (this.fastT > 12 && this.prScale < 1) { this.prScale = Math.min(1, this.prScale * 1.15); this.applyPR(); this.fastT = 0; }
+    }
     if (this.running && !this.warned) { if (dt > 0.045) this.lowT += dt; else this.lowT = Math.max(0, this.lowT - dt * 0.5); if (this.lowT > 6) { this.warned = true; this.toast('Running slowly? Open ☰ Menu and lower Graphics.', 4200); } }
     this.pressed.clear(); this.mouseClick[0] = this.mouseClick[1] = this.mouseClick[2] = false; this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
   };
+  applyPR() { this.renderer.setPixelRatio(this.basePR * this.prScale); this.composer?.setPixelRatio(this.basePR * this.prScale); this.resize(); }
   disposed = false; dbg: Record<string, unknown> = {};
   dispose() {
     if (this.disposed) return; this.disposed = true; cancelAnimationFrame(this.raf); this.mode.dispose?.();
-    window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); window.removeEventListener('mouseup', this.mu); window.removeEventListener('mousemove', this.mm); window.removeEventListener('resize', this.resize); document.removeEventListener('pointerlockchange', this.pl);
+    window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); window.removeEventListener('mouseup', this.mu); window.removeEventListener('mousemove', this.mm); window.removeEventListener('resize', this.resize); window.removeEventListener('orientationchange', this.resize); window.visualViewport?.removeEventListener('resize', this.resize); document.removeEventListener('pointerlockchange', this.pl);
     if (document.pointerLockElement) document.exitPointerLock();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose?.(); });
     this.renderer.dispose(); this.renderer.forceContextLoss(); this.root.remove();

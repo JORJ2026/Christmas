@@ -16,6 +16,8 @@ export function express3d(): Mode3D {
     id: 'express', title: 'North Pole Express',
     opts: { size: 560, seg: 170, amp: 46, flat: 60, trees: 380, villages: 2, treeClear: 34, fog: 0.0062 },
     help: ['Six sky-courses ring the North Pole station. Climb each one and bring back its Present Cache.', 'WASD move · Space jump (press again in mid-air for a double jump) · Shift sprint', 'Cyan platforms slide, orange ones crumble, pink pads launch you. Fall and you restart from the last checkpoint.', 'Light beams mark the caches. Collect all 6.'],
+    mobileHelp: ['Left thumb: move · Right side: drag to look', 'JUMP (tap again in mid-air for a double jump) · hold RUN to sprint', 'Cyan platforms slide, orange ones crumble, pink pads launch you.', 'Follow the light beams and recover all 6 Present Caches.'],
+    touch: [{ label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) {
       w = world; w.dbg.pl = () => pl; w.groundFn = (x, z, y) => { let b: number | null = null; for (const p of plats) { if (p.fall > 0.9) continue; if (Math.abs(x - p.x) <= p.hw && Math.abs(z - p.z) <= p.hw) { const top = p.y + 0.4; if (top <= y && (b === null || top > b)) b = top; } } return b; };
       reset(); w.e.music('express', 0.5);

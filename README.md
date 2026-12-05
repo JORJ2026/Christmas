@@ -28,6 +28,10 @@ Every game card on the hub has a **3D ◆** button (or open `/#smash3d`, `/#forg
 
 Controls: WASD move, mouse look (click to capture), Space jump or gift, Shift sprint or boost, click to fire, E interact, Esc menu. Touch controls appear on touch devices. `node tests/smoke3d.mjs <url>` boots every 3D mode.
 
+## Mobile (iPhone and Android)
+
+Open the site in landscape. Touch controls appear automatically: a floating left-thumb stick, drag-to-look on the right, and per-game buttons in 3D; a d-pad and A/B/C buttons in the 2D games (only during play). Elf Defense 3D uses tap to build, drag to pan, pinch to zoom and two-finger twist to rotate. On first launch a phone defaults to Medium graphics and the 3D renderer lowers its resolution automatically if the frame rate drops. Safe-area insets (notch and home bar) are respected, pinch/double-tap zoom is blocked, and iOS audio is unlocked on first touch. For full-screen play on iPhone use Share, then Add to Home Screen. `node tests/mobile.mjs <url>` runs an iPhone-landscape touch emulation.
+
 ## Controls
 Keyboard and mouse everywhere, touch buttons on mobile, gamepad (stick/d-pad, A/B/X, Start). Keys are remappable in Settings on the hub. Esc or P pauses.
 

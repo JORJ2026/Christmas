@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Frostbound" />
+<meta name="format-detection" content="telephone=no" />
+<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2720%27 r=%278%27 fill=%27%23fff%27/%3E%3Ccircle cx=%2716%27 cy=%2710%27 r=%276%27 fill=%27%23fff%27/%3E%3C/svg%3E" />
 <title>Frostbound — Five Christmas Games</title>
 <meta name="description" content="Frostbound: five original Christmas games starring snowmen. Snowball battles, snowman building, platforming, tower defense and sleigh flight." />
@@ -12,20 +18,27 @@
 <meta name="theme-color" content="#0b1430" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <style>
-  html, body { margin: 0; height: 100%; background: #060c20; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #060c20; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; position: fixed; width: 100%; }
+  #rotate { display: none; position: fixed; inset: 0; z-index: 50; background: #060c20; color: #cfe3ff; font: 600 20px system-ui; align-items: center; justify-content: center; flex-direction: column; text-align: center; gap: 14px; padding: 24px }
+  #rotate i { font-size: 64px; font-style: normal; animation: rot 2.4s ease-in-out infinite }
+  @keyframes rot { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(-90deg) } }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex } }
   #app { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
   canvas#game { background: #0b1430; image-rendering: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .touch { display: none } body.playing .touch { display: block }
   .touch button { position: fixed; width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(168,216,255,.6);
     background: rgba(30,60,140,.55); color: #fff; font: bold 22px system-ui; z-index: 5; touch-action: none; }
-  .touch .tl { left: 16px; bottom: 90px } .touch .tr { left: 100px; bottom: 90px }
-  .touch .tu { left: 58px; bottom: 160px } .touch .td { left: 58px; bottom: 20px }
-  .touch .ta { right: 20px; bottom: 90px } .touch .tb { right: 100px; bottom: 40px } .touch .tc { right: 100px; bottom: 130px }
-  .touch .tp { right: 12px; top: 12px; width: 44px; height: 44px; font-size: 14px }
+    .touch .tl { left: calc(16px + env(safe-area-inset-left)); bottom: calc(80px + env(safe-area-inset-bottom)) } .touch .tr { left: calc(100px + env(safe-area-inset-left)); bottom: calc(80px + env(safe-area-inset-bottom)) }
+  .touch .tu { left: calc(58px + env(safe-area-inset-left)); bottom: calc(148px + env(safe-area-inset-bottom)) } .touch .td { left: calc(58px + env(safe-area-inset-left)); bottom: calc(12px + env(safe-area-inset-bottom)) }
+  .touch .ta { right: calc(20px + env(safe-area-inset-right)); bottom: calc(80px + env(safe-area-inset-bottom)) } .touch .tb { right: calc(100px + env(safe-area-inset-right)); bottom: calc(32px + env(safe-area-inset-bottom)) } .touch .tc { right: calc(100px + env(safe-area-inset-right)); bottom: calc(120px + env(safe-area-inset-bottom)) }
+  .touch .tp { right: calc(12px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); width: 44px; height: 44px; font-size: 14px }
+  .touch button { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none }
   noscript { color: #fff; font-family: system-ui; padding: 2em; display: block }
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="rotate"><i>📱</i><div>Rotate your phone to landscape to play</div><div style="font-size:14px;font-weight:400;opacity:.8">Tip: Share → Add to Home Screen for full-screen play</div></div>
 <div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cfe3ff;font:20px system-ui;text-align:center;padding:2em;z-index:9">
   <div style="font-size:42px;font-weight:700;color:#fff">FROSTBOUND</div><div id="bootmsg" style="margin-top:12px">Loading…</div><pre id="booterr" style="margin-top:16px;color:#ff9aa8;font-size:14px;max-width:90vw;white-space:pre-wrap;text-align:left"></pre>
 </div>

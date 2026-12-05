@@ -37,6 +37,7 @@ export function loadProfile(id: string, n: number): Profile {
 
 export class GameShell implements Scene {
   mode: Mode = 'title';
+  touchActive() { return this.mode === 'play'; }
   ui = new Ui();
   profile: Profile;
   run: LevelRun | null = null;

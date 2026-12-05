@@ -28,6 +28,8 @@ export function forge3d(): Mode3D {
     id: 'forge', title: 'Frosty Forge',
     opts: { size: 420, seg: 140, amp: 22, flat: 70, trees: 420, villages: 3, treeClear: 38 },
     help: ['Roll snow into giant balls, stack them into snowmen and dress them to order.', 'E: start rolling / drop the ball on a glowing plot / dress a snowman', 'WASD move · Mouse look · Space jump', `Roll over fresh snow to grow the ball. Base big, middle medium, head small. Build ${GOAL} snowmen.`],
+    mobileHelp: ['Left thumb: move · Right side: drag to look', 'ACT: roll a snowball / drop it on a glowing ring / dress a snowman', 'Roll over fresh snow to grow the ball. Base big, middle medium, head small.', `Build ${GOAL} snowmen and dress them to order.`],
+    touch: [{ label: 'ACT', code: 'KeyE' }, { label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) { w = world; w.dbg.pl = () => pl; reset(); w.e.music('forge', 0.4); },
     update(dt) { tick(dt); },
   };
