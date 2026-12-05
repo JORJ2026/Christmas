@@ -21,3 +21,4 @@ jobs:
           npx vite preview --port 4173 &
           sleep 3
           SECS=6 node tests/smoke.mjs http://localhost:4173/
+          node tests/smoke3d.mjs http://localhost:4173/

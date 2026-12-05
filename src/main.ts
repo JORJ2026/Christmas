@@ -23,6 +23,8 @@ const META: Record<string, { title: string; tag: string; color: string; levels: 
   sleigh: { title: 'Midnight Sleigh', tag: 'Roguelite sleigh flight', color: '#b07a1a', levels: 4 },
 };
 
+class Blank implements Scene { update() { /* idle while 3D runs */ } draw(g: CanvasRenderingContext2D) { g.fillStyle = '#0b1430'; g.fillRect(0, 0, W, H); } }
+
 class Hub implements Scene {
   ui = new Ui(); t = 0; page: 'main' | 'settings' | 'loading' = 'main'; msg = '';
   rebind: Action | null = null; confirmReset = 0;
@@ -36,6 +38,14 @@ class Hub implements Scene {
       this.e.setScene(shell);
       (window as any).__frostbound.shell = shell;
     } catch (err) { this.page = 'main'; console.error(err); }
+  }
+  async open3d(id: string) {
+    this.page = 'loading'; this.msg = 'Loading 3D…';
+    try {
+      const { start3d } = await import('./world3d');
+      await start3d(this.e, id, () => { this.page = 'main'; this.e.setScene(this); });
+      this.page = 'main'; this.e.setScene(new Blank());
+    } catch (err) { this.page = 'main'; console.error(err); this.e.say('3D mode needs WebGL, which is unavailable'); }
   }
   update(dt: number) {
     this.t += dt; this.confirmReset = Math.max(0, this.confirmReset - dt);
@@ -51,6 +61,7 @@ class Hub implements Scene {
     if (this.page === 'main') {
       if (id === 'settings') this.page = 'settings';
       else if (id.startsWith('g:')) void this.open(id.slice(2));
+      else if (id.startsWith('g3:')) void this.open3d(id.slice(3));
     } else if (this.page === 'settings') {
       if (id === 'close') this.page = 'main';
       else if (id === 'rm') { s.reducedMotion = !s.reducedMotion; e.applySettings(); }
@@ -89,6 +100,8 @@ class Hub implements Scene {
       const x = (W - total) / 2 + idx * (cw + gap), y = 170 + row * (ch + 24);
       const hov = e.input.mx > x && e.input.mx < x + cw && e.input.my > y && e.input.my < y + ch;
       g.save(); if (hov) { g.translate(0, -4); }
+      const b3 = { x: x + cw - 96, y: y + ch - 52, w: 82, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h;
+      this.ui.btns.push({ id: `g3:${id}`, ...b3, enabled: true });
       this.ui.btns.push({ id: `g:${id}`, x, y, w: cw, h: ch, enabled: true });
       g.fillStyle = m.color; g.globalAlpha = 0.95; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.fill(); g.globalAlpha = 1;
       g.strokeStyle = hov ? pal.gold : 'rgba(255,255,255,.4)'; g.lineWidth = hov ? 4 : 2; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.stroke();
@@ -100,6 +113,8 @@ class Hub implements Scene {
       const done = p.stars.filter((s) => s > 0).length;
       text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
       text(g, p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
+      g.save(); g.fillStyle = hov3 ? '#ffd36b' : '#0b1430'; g.strokeStyle = pal.gold; g.lineWidth = 2; g.beginPath(); g.roundRect(b3.x, b3.y, b3.w, b3.h, 10); g.fill(); g.stroke(); g.restore();
+      text(g, '3D ◆', b3.x + b3.w / 2, b3.y + 26, 19, hov3 ? '#0b1430' : pal.gold, 'center', true);
       if (p.seconds === 0) { g.fillStyle = pal.gold; g.beginPath(); g.roundRect(x + cw - 64, y + 12, 52, 24, 12); g.fill(); text(g, 'NEW', x + cw - 38, y + 29, 14, pal.ink, 'center', true); }
       g.restore();
     });
@@ -148,7 +163,8 @@ function boot() {
   (window as any).__fbReady = true; document.getElementById('boot')?.remove();
   const h = location.hash.replace('#', '');
   if (GAMES.some((g) => g.id === h)) void hub.open(h);
-  window.addEventListener('hashchange', () => { const n = location.hash.replace('#', ''); if (GAMES.some((g) => g.id === n)) void hub.open(n); });
+  else if (/3d$/.test(h) && GAMES.some((g) => g.id === h.slice(0, -2))) void hub.open3d(h.slice(0, -2));
+  window.addEventListener('hashchange', () => { const n = location.hash.replace('#', ''); if (GAMES.some((g) => g.id === n)) void hub.open(n); else if (/3d$/.test(n) && GAMES.some((g) => g.id === n.slice(0, -2))) void hub.open3d(n.slice(0, -2)); });
 }
 boot();
 void stars;

@@ -12,6 +12,20 @@ Five original, snowman-starring Christmas games in the browser, built with TypeS
 
 **Play:** https://jackrose2029.github.io/OneShotA/ once GitHub Pages is enabled (repo Settings > Pages > Source: GitHub Actions). The `Deploy to GitHub Pages` workflow then publishes every push to `main`.
 
+## 3D open-world mode
+
+Every game card on the hub has a **3D ◆** button (or open `/#smash3d`, `/#forge3d`, `/#express3d`, `/#defense3d`, `/#sleigh3d`). Each game is reimagined as a third-person, open-world experience built on Three.js with procedural terrain, a moonlit sky with aurora, villages, trees and falling snow, and no external assets.
+
+| Game | 3D version |
+|---|---|
+| Snowman Smash | Free-roaming snowfield with forts, ammo piles and 8 waves of snowmen, brutes and the Frost King |
+| Frosty Forge | Roll snowballs across the world, stack them on customer plots, then fetch hats and scarves to fill the orders |
+| North Pole Express | Six sky-courses (moving, crumbling and bounce platforms, double jump) ringing a station with a train loop; recover every Present Cache |
+| Elf Defense | RTS camera over a 15-wave map with two paths, four tower types with upgrades, and three boss waves |
+| Midnight Sleigh | Free flight over a 1700 m world: follow golden beams to chimneys, drop gifts, and shoot storm wraiths |
+
+Controls: WASD move, mouse look (click to capture), Space jump or gift, Shift sprint or boost, click to fire, E interact, Esc menu. Touch controls appear on touch devices. `node tests/smoke3d.mjs <url>` boots every 3D mode.
+
 ## Controls
 Keyboard and mouse everywhere, touch buttons on mobile, gamepad (stick/d-pad, A/B/X, Start). Keys are remappable in Settings on the hub. Esc or P pauses.
 
