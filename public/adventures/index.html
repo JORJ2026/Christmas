@@ -2203,12 +2203,12 @@ body:not(.g2) .mug .steam { display: none; }
     { day: 20, title: "I Love You", url: "", icon: "❤️", message: true, blurb: "" },
   ];
   const LAST_DAY = GAMES.length; // 20
-  // Season window: drawer 1 unlocks on December 5, drawer 20 on December 24,
+  // Season window: drawer 1 unlocks on December 5, drawer 20 on December 25,
   // everything stays open through December 25. Outside the window the drawers
   // are locked (unless someone knocks on a drawer as many times as its number).
   const START_DATE = 5;   // December 5
   const END_DATE = 25;    // December 25
-  const unlockDate = (day) => START_DATE + day - 1;
+  const unlockDate = (day) => (day === 20 ? END_DATE : START_DATE + day - 1); // drawer 20 (I Love You) opens on Christmas Day
   const game = (day) => GAMES.find((g) => g.day === day) || { title: `Day ${day}`, url: "", icon: "🎁", blurb: "" };
 
   // [day, col, row, colSpan, rowSpan, kind]: 20 drawers on a 6 × 5 grid.
