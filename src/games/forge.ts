@@ -59,7 +59,7 @@ const CLIENTS = ['Mrs. Pemberton', 'Old Tom', 'Little Mina', 'Baker Dunn', 'Capt
 const CLASSES = { S: [24, 34], M: [36, 47], L: [50, 62] } as const;
 type SizeC = keyof typeof CLASSES;
 interface Need { slot: Slot; id: string }
-interface Order { client: string; sizes: SizeC[]; needs: Need[]; text: string }
+interface Order { client: string; sizes: SizeC[]; needs: Need[]; text: string; kind: 'normal' | 'rushed' | 'picky' | 'mystery' }
 export interface Dress { [k: string]: string | undefined }
 interface Gal { balls: number[]; dress: Dress }
 
@@ -81,7 +81,10 @@ export function makeOrder(c: LevelCtx, idx: number, r: Rng): Order {
   const needs = slots.map((s) => ({ slot: s, id: pick(r, avail.filter((a) => a.slot === s)).id }));
   const parts = needs.map((n) => { const a = byId.get(n.id)!; return n.slot === 'buttons' || n.slot === 'mood' ? (n.slot === 'mood' ? `with ${a.name}` : `with ${a.name}`) : `with ${/^[aeiou]/i.test(a.name) ? 'an' : 'a'} ${a.name}`; });
   const client = CLIENTS[(L * 3 + idx * 5 + ri(r, 0, 2)) % CLIENTS.length];
-  return { client, sizes, needs, text: `"I'd love a ${sizes.length}-ball snowman ${parts.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Make it lovely!"` };
+  const kr = r(), kind: Order['kind'] = idx === 0 && L === 0 ? 'normal' : kr < 0.2 ? 'rushed' : kr < 0.4 ? 'picky' : kr < 0.55 && needs.length >= 2 ? 'mystery' : 'normal';
+  const base = `I'd love a ${sizes.length}-ball snowman ${parts.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
+  const text = kind === 'rushed' ? `"RUSH ORDER! ${base} Be quick for a bonus!"` : kind === 'picky' ? `"${base} Every detail must be exact, I am very particular."` : kind === 'mystery' ? `"Surprise me! I want something for: ${needs.map((n) => n.slot).join(', ')}. Pick what you think suits."` : `"${base} Make it lovely!"`;
+  return { client, sizes, needs, text, kind };
 }
 
 // ---------------- drawing a dressed, custom-sized snowman
@@ -156,7 +159,7 @@ class Level implements LevelRun {
     this.nextOrder(); this.e.music('forge', 0.25);
   }
   nextOrder() {
-    this.order = makeOrder(this.c, this.idx, this.rng); this.phase = 'roll'; this.rolled = []; this.tray = []; this.stack = []; this.stab = []; this.placedIdx = []; this.dress = {};
+    this.order = makeOrder(this.c, this.idx, this.rng); this.phase = 'roll'; this.ot = 0; this.rolled = []; this.tray = []; this.stack = []; this.stab = []; this.placedIdx = []; this.dress = {};
     this.genGrid(); this.resetBall(); this.tab = 'hat';
     this.hint = this.c.level === 0 && this.idx === 0 ? 'Move the mouse (or WASD) to roll a snowball over fresh snow. It grows as it picks up snow. Press Space or click "Bank ball" when it reaches the green band.' : '';
   }
@@ -174,7 +177,9 @@ class Level implements LevelRun {
   cls() { return this.order.sizes[this.rolled.length]; }
   say(m: string) { this.msg = m; this.msgT = 2.5; }
 
+  ot = 0;
   update(dt: number) {
+    if (this.phase !== 'judge') this.ot += dt;
     const e = this.e, inp = e.input; this.t += dt; this.msgT = Math.max(0, this.msgT - dt);
     const id = this.ui.clicked(e);
     if (this.phase === 'roll') {
@@ -251,7 +256,12 @@ class Level implements LevelRun {
     lines.push(total >= 85 ? `${this.order.client}: "It's perfect! Exactly what I imagined."` : total >= 65 ? `${this.order.client}: "Lovely work, thank you!"` : `${this.order.client}: "Hmm, it's... a snowman."`);
     if (miss.length) lines.push(`Missing: ${miss.join(', ')}`); if (sz < 0.7) lines.push('Tip: aim for the green band when rolling.'); else if (st < 0.6) lines.push('Tip: drop balls closer to the center.');
     this.judge = { size: sz, stab: st, req, creat: cr, total, lines };
-    this.scores.push(total); this.coins += Math.round(total * 0.6) + 10;
+    let bonus = 0;
+    if (this.order.kind === 'rushed' && this.ot < 55 && total >= 60) { bonus = Math.round(40 + (55 - this.ot)); lines.push(`Rush bonus: +${bonus} coins`); }
+    else if (this.order.kind === 'picky' && req === 1 && sz >= 0.85) { bonus = 50; lines.push('Picky customer delighted: +50 coins'); }
+    else if (this.order.kind === 'mystery' && req >= 0.99) { bonus = 45; lines.push('You read their mind: +45 coins'); }
+    if (this.order.kind === 'mystery' && req < 0.99) lines.push('Mystery order: pick the items that match each slot');
+    this.scores.push(total); this.coins += Math.round(total * 0.6) + 10 + bonus;
     this.gallery.push({ balls: [...actual], dress: { ...this.dress } }); this.gallery = this.gallery.slice(-24); save.set('forge:gallery', this.gallery);
     this.phase = 'judge'; this.judgeT = 0; this.e.audio.sfx(total >= 80 ? 'win' : 'upgrade'); this.e.fx.sparkle(W / 2, 320, pal.gold, 20);
     this.hint = '';
@@ -285,6 +295,7 @@ class Level implements LevelRun {
     hudStrip(g, 0, 62);
     text(g, `${this.order.client} · Commission ${Math.min(this.idx + 1, this.commissions)}/${this.commissions}`, 20, 28, 22, '#fff', 'left', true);
     text(g, this.phase === 'parade' ? 'The Great Parade' : this.order.text, 20, 52, 15, pal.ice, 'left');
+    if (this.order.kind === 'rushed' && this.phase !== 'judge' && this.phase !== 'parade') text(g, `Rush bonus ${Math.max(0, Math.ceil(55 - this.ot))}s`, W - 20, 100, 18, this.ot < 40 ? pal.gold : '#ff8a8a', 'right', true);
     text(g, `Weather: ${this.weather.name}`, W - 20, 28, 16, pal.gold, 'right');
     text(g, `${['roll', 'stack', 'dress', 'judge', 'parade'].indexOf(this.phase) + 1 > 4 ? '' : `Step ${['roll', 'stack', 'dress', 'judge'].indexOf(this.phase) + 1}/4: ${this.phase === 'roll' ? 'Roll' : this.phase === 'stack' ? 'Stack' : this.phase === 'dress' ? 'Dress' : 'Judging'}`}`, W - 20, 52, 16, '#fff', 'right', true);
     if (this.hint) { const hw = this.phase === 'dress' ? 720 : W - 120; panel(g, 20, H - 76, hw, 52, 0.85); wrap(g, this.hint, 36, H - 56, hw - 32, 20, 15, '#fff'); }
@@ -332,8 +343,8 @@ class Level implements LevelRun {
     const bs = this.stack, h = this.stackHeight(), sc = clamp(300 / (h + 60), 0.9, 2.0);
     drawFrosty(g, W / 2 - 40, H - 100, bs, this.dress, sc * (1 + Math.sin(this.t * 2) * 0.008), this.t);
     panel(g, 16, 76, 330, 40 + this.order.needs.length * 30 + 30);
-    text(g, `${this.order.client} wants:`, 30, 104, 18, pal.gold, 'left', true);
-    this.order.needs.forEach((n, i) => { const a = byId.get(n.id)!, ok = this.dress[n.slot] === n.id; text(g, `${ok ? '✔' : '○'} ${a.name}`, 30, 136 + i * 30, 17, ok ? pal.good : '#fff'); });
+    text(g, `${this.order.client} wants:${this.order.kind === 'normal' ? '' : ' (' + this.order.kind + ')'}`, 30, 104, 18, pal.gold, 'left', true);
+    this.order.needs.forEach((n, i) => { const a = byId.get(n.id)!, ok = this.dress[n.slot] === n.id; text(g, `${ok ? '✔' : '○'} ${this.order.kind === 'mystery' && !ok ? '? (' + n.slot + ')' : a.name}`, 30, 136 + i * 30, 17, ok ? pal.good : '#fff'); });
     const tabs: Slot[] = ['hat', 'scarf', 'nose', 'mood', 'buttons', 'prop', 'glasses', 'ear', 'chest', 'cape'];
     const names: Record<Slot, string> = { hat: 'Hats', scarf: 'Scarves', nose: 'Noses', mood: 'Mouths', buttons: 'Buttons', prop: 'Props', glasses: 'Glasses', ear: 'Earmuffs', chest: 'Chest', cape: 'Capes' };
     const px = 760, pw = 500; panel(g, px - 10, 76, pw + 20, 520);

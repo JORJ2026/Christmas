@@ -14,7 +14,7 @@ const GOAL = 15;
 export function sleigh3d(): Mode3D {
   let w!: World, sleigh: THREE.Group, houses: House[] = [], targets: House[] = [], beams: THREE.Mesh[] = [], wraiths: Wraith[] = [], bolts: Bolt[] = [], gifts: Gift[] = [];
   const pos = new THREE.Vector3(), fwd = new THREE.Vector3();
-  let yaw = 0, pitch = 0, roll = 0, speed = 30, hp = 6, delivered = 0, timeLeft = 540, score = 0, over = false, fireCd = 0, inv = 0, spawnT = 4, kills = 0, scrape = 0, kt = 0;
+  let yaw = 0, pitch = 0, roll = 0, speed = 30, hp = 6, delivered = 0, timeLeft = 540, score = 0, over = false, fireCd = 0, inv = 0, spawnT = 4, kills = 0, scrape = 0, kt = 0, evT = 28;
   const best = () => save.get<{ delivered: number; score: number }>('w3:sleigh', { delivered: 0, score: 0 });
   const boltG = new THREE.SphereGeometry(0.7, 8, 6);
   let cast!: Cast, guide!: Guide, disc!: Discoveries; const zeroV = new THREE.Vector3();
@@ -60,7 +60,7 @@ export function sleigh3d(): Mode3D {
     disc?.reset();
     for (const wr of wraiths) w.scene.remove(wr.g); for (const b of bolts) w.scene.remove(b.m); for (const g of gifts) w.scene.remove(g.m);
     wraiths = []; bolts = []; gifts = []; houses.forEach((h) => { h.m.userData.done = false; h.m.children.forEach((c) => { if ((c as THREE.Mesh).material && (c as THREE.Mesh).userData.glow) (c as THREE.Mesh).userData.glow = false; }); }); targets = [];
-    pos.set(0, w.height(0, 0) + 70, 60); yaw = Math.PI; pitch = 0.05; roll = 0; speed = 32; hp = 6; delivered = 0; timeLeft = 540; score = 0; over = false; kills = 0; inv = 0; spawnT = 6; w.ended = false; pickTargets();
+    pos.set(0, w.height(0, 0) + 70, 60); yaw = Math.PI; pitch = 0.05; roll = 0; speed = 32; hp = 6; delivered = 0; timeLeft = 540; score = 0; over = false; kills = 0; inv = 0; spawnT = 6; evT = 28; w.ended = false; pickTargets();
     sleigh.position.copy(pos); w.camera.position.set(pos.x, pos.y + 6, pos.z + 18);
   }
   function mkWraith() {
@@ -104,6 +104,13 @@ export function sleigh3d(): Mode3D {
       if (g.m.position.distanceTo(tp) < 3.2) { w.scene.remove(g.m); gifts.splice(gifts.indexOf(g), 1); g.target.m.userData.done = true; delivered++; score += 200; w.popText(tp.clone().setY(tp.y + 4), 'Delivered! +200', '#7dff9a', 1.8); timeLeft = Math.min(600, timeLeft + 20); w.burst(tp.clone(), 0xffd36b, 60, 14, 12); w.burst(tp.clone(), 0xff5a5a, 30, 10, 12); w.sfx('win'); w.toast(`Delivered! ${delivered}/${GOAL}  +20s`, 1800); pickTargets(); if (delivered >= GOAL) return finish(true); } }
     // beams
     beams.forEach((b, i) => { const t = targets[i]; b.visible = !!t; if (t) { b.position.set(t.x, t.ty + 340, t.z); (b.material as THREE.MeshBasicMaterial).opacity = 0.25 + 0.1 * Math.sin(w.time * 3 + i); } });
+    // random events
+    evT -= dt; if (evT <= 0) {
+      evT = 30 + Math.random() * 15; const r = Math.random();
+      if (r < 0.4) { w.toast('GIFT RAIN! Fly through the golden stars', 2600); w.sfx('jingle'); for (let i = 0; i < 6; i++) disc.addShard(pos.x + fwd.x * (60 + i * 28) + (Math.random() - 0.5) * 40, pos.y + fwd.y * (60 + i * 28) + (Math.random() - 0.5) * 16, pos.z + fwd.z * (60 + i * 28) + (Math.random() - 0.5) * 40, true); }
+      else if (r < 0.75) { w.toast('AMBUSH! Wraiths close in', 2400); w.sfx('boom'); for (let i = 0; i < 3; i++) mkWraith(); }
+      else { w.toast('Lost elf rescued! +1 heart, +15s', 2600); w.sfx('win'); hp = Math.min(6, hp + 1); timeLeft = Math.min(600, timeLeft + 15); score += 100; w.popText(pos.clone().setY(pos.y + 6), 'Rescue +100', '#7dff9a', 1.8); }
+    }
     // wraiths
     spawnT -= dt; if (spawnT <= 0 && wraiths.length < 3 + Math.floor(delivered / 4)) { mkWraith(); spawnT = Math.max(3, 8 - delivered * 0.4); }
     for (const wr of wraiths.slice()) {

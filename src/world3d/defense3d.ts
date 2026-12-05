@@ -14,7 +14,7 @@ const TOWERS: TDef[] = [
 interface Tower { def: number; lvl: number; g: THREE.Group; head: THREE.Object3D; x: number; z: number; cd: number; ring: THREE.Mesh; spent: number }
 interface Foe { g: THREE.Group; kind: 'nut' | 'bot' | 'tank' | 'boss'; hp: number; max: number; s: number; path: number; speed: number; slow: number; bar: THREE.Sprite; val: number; pos: THREE.Vector3 }
 interface Shot { m: THREE.Mesh; t: Foe; dmg: number; splash: number; slow: number; v: number; arc: boolean; y0: number }
-const WAVES = 15;
+const WAVES = 10;
 
 export function defense3d(): Mode3D {
   let w!: World;
@@ -32,8 +32,8 @@ export function defense3d(): Mode3D {
   const mode: Mode3D = {
     id: 'defense', title: 'Elf Defense',
     opts: { size: 380, seg: 130, amp: 16, flat: 130, trees: 320, villages: 2, treeClear: 105, cursor: true, fog: 0.004 },
-    help: ['Toy soldiers are marching on the Workshop! Build towers anywhere beside the paths.', '1-4 choose a tower · Click to build · Click a tower to select it (U upgrade, X sell)', 'WASD pan · Q/E or right-drag rotate · Wheel zoom · Space calls the next wave early', `Survive ${WAVES} waves. Bosses arrive on waves 5, 10 and 15.`],
-    mobileHelp: ['Tap the ground to build the selected tower · Tap a tower to upgrade or sell it', 'Drag to pan · Pinch to zoom · Twist two fingers to rotate', 'Choose a tower from the bar at the bottom. Next wave starts the next attack early for bonus coins.', `Survive ${WAVES} waves. Bosses arrive on waves 5, 10 and 15.`],
+    help: ['Toy soldiers are marching on the Workshop! Build towers anywhere beside the paths.', '1-4 choose a tower · Click to build · Click a tower to select it (U upgrade, X sell)', 'WASD pan · Q/E or right-drag rotate · Wheel zoom · Space calls the next wave early', `Survive ${WAVES} waves. Bosses arrive on waves 5 and 10. Every 3 waves you choose a perk.`],
+    mobileHelp: ['Tap the ground to build the selected tower · Tap a tower to upgrade or sell it', 'Drag to pan · Pinch to zoom · Twist two fingers to rotate', 'Choose a tower from the bar at the bottom. Next wave starts the next attack early for bonus coins.', `Survive ${WAVES} waves. Bosses arrive on waves 5 and 10. Every 3 waves you choose a perk.`],
     init(world) { w = world; cast = new Cast(w);
       guide = new Guide(w, 'defense', [
         { text: 'Pick a tower from the bar at the bottom (keys 1-4)', touchText: 'Tap a tower in the bar at the bottom', done: () => w.keys.has('Digit1') || w.keys.has('Digit2') || w.keys.has('Digit3') || w.keys.has('Digit4') || towers.length > 0 || sel > 0 },
@@ -80,10 +80,22 @@ export function defense3d(): Mode3D {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.98, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffd36b, side: THREE.DoubleSide, transparent: true, opacity: 0.6 })); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.2, z); ring.visible = false; w.scene.add(ring);
     return { def, lvl: 1, g, head, x, z, cd: 0.5, ring, spent: t.cost } as Tower;
   }
-  const stat = (t: Tower) => { const d = TOWERS[t.def], m = 1 + (t.lvl - 1) * 0.35; return { range: d.range * (1 + (t.lvl - 1) * 0.08), dmg: d.dmg * m, rate: d.rate * (1 - (t.lvl - 1) * 0.1) }; };
+  let pDmg = 1, pRange = 1, pRate = 1, perkWave = 0;
+  const PERKS: { name: string; desc: string; apply: () => void }[] = [
+    { name: 'Sharp ice', desc: '+25% tower damage', apply: () => { pDmg *= 1.25; } },
+    { name: 'Eagle eyes', desc: '+15% tower range', apply: () => { pRange *= 1.15; } },
+    { name: 'Quick hands', desc: 'Towers fire 15% faster', apply: () => { pRate *= 0.85; } },
+    { name: 'Gift fund', desc: '+150 coins now', apply: () => { coins += 150; } },
+    { name: 'Mend the gates', desc: '+5 lives', apply: () => { lives += 5; } },
+  ];
+  function offerPerk() {
+    perkWave = wave; const pool = PERKS.slice(); const pick: typeof PERKS = []; while (pick.length < 3) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    w.showOverlay(false, `Wave ${wave} cleared!`, ['Choose one perk for the rest of this run.'], pick.map((u) => ({ label: `${u.name}: ${u.desc}`, fn: () => { u.apply(); w.toast(`${u.name} acquired`, 1400); w.sfx('win'); refreshBar(); w.resume(); } })));
+  }
+  const stat = (t: Tower) => { const d = TOWERS[t.def], m = 1 + (t.lvl - 1) * 0.35; return { range: d.range * pRange * (1 + (t.lvl - 1) * 0.08), dmg: d.dmg * pDmg * m, rate: d.rate * pRate * (1 - (t.lvl - 1) * 0.1) }; };
   function reset() {
     for (const t of towers) w.scene.remove(t.g, t.ring); for (const f of foes) w.scene.remove(f.g); for (const s of shots) w.scene.remove(s.m);
-    towers = []; foes = []; shots = []; sel = 0; picked = null; coins = w.dm < 1 ? 320 : w.dm > 1 ? 170 : 220; lives = 20; wave = 0; spawnQ = []; nextT = 30; over = false; kills = 0; score = 0; w.ended = false; focus.set(10, 0, 0); dist = 62; w.camYaw = 0.5; w.camPitch = 1.0; refreshBar();
+    pDmg = 1; pRange = 1; pRate = 1; perkWave = 0; towers = []; foes = []; shots = []; sel = 0; picked = null; coins = w.dm < 1 ? 320 : w.dm > 1 ? 170 : 220; lives = 20; wave = 0; spawnQ = []; nextT = 30; over = false; kills = 0; score = 0; w.ended = false; focus.set(10, 0, 0); dist = 62; w.camYaw = 0.5; w.camPitch = 1.0; refreshBar();
   }
   function makeFoe(kind: Foe['kind'], path: number): Foe {
     const g = new THREE.Group(), s = kind === 'boss' ? 2.6 : kind === 'tank' ? 1.5 : 1;
@@ -126,6 +138,7 @@ export function defense3d(): Mode3D {
     if (w.hit('Space')) callWave(); if (w.hit('Escape')) { picked = null; }
     // waves
     if (spawnQ.length) { spawnT -= dt; if (spawnT <= 0) { const n = spawnQ.shift()!; foes.push(makeFoe(n.kind, n.path)); spawnT = n.kind === 'boss' ? 3 : Math.max(0.5, 1.5 - wave * 0.06); } }
+    else if (wave > 0 && wave < WAVES && wave % 3 === 0 && perkWave !== wave && foes.length === 0) { offerPerk(); }
     else if (wave > 0 && wave < WAVES) { nextT -= dt; if (nextT <= 0) callWave(); } else if (wave >= WAVES && foes.length === 0) return win();
     if (Math.floor(w.time * 2) !== Math.floor((w.time - dt) * 2)) refreshBar();
     // enemies

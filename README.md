@@ -91,3 +91,8 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 - Snowman Smash 3D: per-wave twists (blizzard, ambush, swarm, heavy hitters, whiteout) and a pick-one upgrade after every wave.
 - 3D modes: frost shards, landmark obelisks with treasure chests, and a rotating minimap in every mode.
 - North Pole Express: trimmed from 48 to 30 levels (4 levels + a boss per world), tighter pacing.
+
+## v2.2 — More variety
+- Elf Defense 3D: 10 waves (bosses on 5 and 10) with a pick-one perk every 3 waves.
+- Midnight Sleigh 3D: random events every ~30 s (gift rain, wraith ambush, elf rescue).
+- Frosty Forge: rushed, picky and mystery customers with bonus coins.
