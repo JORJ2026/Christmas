@@ -116,3 +116,6 @@ The advent calendar is the site root (`/`) and Frostbound is drawer 1 at `/frost
 ## v2.4 — Claymation + Unlock all
 - Claymation mode (🧸 button and a setting in both the calendar and the game): matte saturated plasticine colour, thumbprint-textured 3D materials, soft shadows, grain and an 8 fps stop-motion wobble. It is a stylised approximation of a clay render, not a real Blender render.
 - Unlock all (calendar panel and game Settings): every drawer, every level, free shop items. The two settings are shared between the calendar and the game via localStorage.
+
+### v2.4.1
+- Calendar day 2: Pet Simulator, with a link to each of its five games on the drawer card.

@@ -1560,6 +1560,8 @@ body:not(.g2) .bow svg { filter: none; }
 .tag-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #3d0610; }
 .tag-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 a.tag-btn { text-decoration: none; font-size: 1.1rem; padding: 12px 34px; letter-spacing: 1px; }
+.tag-links { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 6px; }
+a.tag-btn.tag-link { font-size: 1rem; padding: 9px 20px; text-align: center; }
 a.tag-btn.disabled { background: linear-gradient(#b9a98c, #8f7f63); box-shadow: 0 4px 0 #5f523c; cursor: default; pointer-events: none; }
 .tag-btn.ghost { background: none; color: #7d1426; box-shadow: none; padding: 4px 12px; text-decoration: underline; font-size: 0.9rem; }
 
@@ -2141,6 +2143,7 @@ body:not(.g2) .mug .steam { display: none; }
       <div class="tag-icon" id="tagIcon"></div>
       <h2 id="tagTitle"></h2>
       <p id="tagText"></p>
+      <div class="tag-links" id="tagLinks"></div>
       <div class="tag-actions">
         <a class="tag-btn" id="tagPlay" target="_blank" rel="noopener">▶ Play</a>
         <button type="button" class="tag-btn ghost" id="tagClose">Close the drawer</button>
@@ -2174,7 +2177,15 @@ body:not(.g2) .mug .steam { display: none; }
   const GAMES = [
     { day: 1,  title: "Frostbound", url: "../", icon: "☃️",
       blurb: "Five snowman Christmas games: Snowman Smash, Frosty Forge, North Pole Express, Elf Defense and Midnight Sleigh, each with a 3D open-world mode." },
-    { day: 2,  title: "Game 2",  url: "", icon: "🕹️", blurb: "" },
+    { day: 2,  title: "Pet Simulator", url: "", icon: "🐾",
+      blurb: "Five pet games to play: pick any one below.",
+      links: [
+        { label: "Critter Haven", url: "https://jorj2026.github.io/PetSim/games/critter-haven/index.html" },
+        { label: "Pawprint 2026", url: "https://jorj2026.github.io/PetSim/games/pawprint2026/index.html" },
+        { label: "Petverse 3D", url: "https://jorj2026.github.io/PetSim/#petverse3d" },
+        { label: "Pocket Paws", url: "https://jorj2026.github.io/PetSim/#pocket-paws" },
+        { label: "Zoo Garden", url: "https://jorj2026.github.io/PetSim/games/zoogarden/index.html" },
+      ] },
     { day: 3,  title: "Game 3",  url: "", icon: "🎲", blurb: "" },
     { day: 4,  title: "Game 4",  url: "", icon: "🧩", blurb: "" },
     { day: 5,  title: "Game 5",  url: "", icon: "🎯", blurb: "" },
@@ -4536,8 +4547,12 @@ body:not(.g2) .mug .steam { display: none; }
     $("tagDay").textContent = `Day ${day} · December ${unlockDate(day)}`;
     $("tagIcon").textContent = g.icon;
     $("tagTitle").textContent = g.title;
-    const play = $("tagPlay");
-    if (g.url) {
+    const play = $("tagPlay"), links = $("tagLinks"); links.textContent = "";
+    for (const l of g.links || []) { const a = document.createElement("a"); a.className = "tag-btn tag-link"; a.href = l.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "▶ " + l.label; links.appendChild(a); }
+    play.style.display = g.links ? "none" : "";
+    if (g.links) {
+      $("tagText").textContent = g.blurb || "";
+    } else if (g.url) {
       $("tagText").textContent = g.blurb || "Your game is ready. Good luck!";
       play.href = g.url;
       play.classList.remove("disabled");
@@ -4552,7 +4567,7 @@ body:not(.g2) .mug .steam { display: none; }
     }
     modal.classList.add("show");
     modal.setAttribute("aria-hidden", "false");
-    (g.url ? play : $("tagClose")).focus({ preventScroll: true });
+    (g.links ? links.firstChild : g.url ? play : $("tagClose")).focus({ preventScroll: true });
   }
   function hideTag() {
     if (!modal.classList.contains("show")) return;
