@@ -1,6 +1,6 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, dist, mulberry32, rr, ri, pick, Rng, rand } from '../engine/util';
-import { pal, drawSnowman, drawTree, drawGift, drawStar, sky, rrect } from '../engine/gfx';
+import { pal, drawSnowman, drawTree, drawGift, drawStar, sky, rrect, blob, eyes, horn, wing, fangs } from '../engine/gfx';
 import { text, panel, bar, hearts } from '../engine/ui';
 import type { Engine } from '../engine/engine';
 
@@ -283,15 +283,17 @@ class Run implements LevelRun {
   drawEn(g: CanvasRenderingContext2D, en: En, t: number) {
     g.save(); g.translate(en.x, en.y); if (en.flash > 0) g.filter = 'brightness(2)';
     const slow = en.slow > 0, col = en.boss ? '#6a2f50' : ({ bat: '#5a2a6a', drone: '#3a5a8a', glider: '#8a3a3a', bomber: '#4a4a55', turret: '#6a5a4a', wraith: '#4a3a7a' } as Record<string, string>)[en.kind] ?? '#555';
-    g.fillStyle = col; g.strokeStyle = '#111'; g.lineWidth = 2.5;
-    if (en.kind === 'bat') { const f = Math.sin(t * 18 + en.seed * 9) * 10; g.beginPath(); g.ellipse(0, 0, 11, 13, 0, 0, TAU); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-8, -2); g.lineTo(-26, -12 + f); g.lineTo(-10, 8); g.moveTo(8, -2); g.lineTo(26, -12 + f); g.lineTo(10, 8); g.fill(); }
-    else if (en.kind === 'drone') { g.beginPath(); g.arc(0, 0, 12, 0, TAU); g.fill(); g.stroke(); g.strokeStyle = '#a8d8ff'; g.lineWidth = 3; g.beginPath(); g.moveTo(-18, -10); g.lineTo(18, -10); g.stroke(); }
-    else if (en.kind === 'glider') { g.beginPath(); g.moveTo(0, 18); g.lineTo(-24, -10); g.lineTo(0, -2); g.lineTo(24, -10); g.closePath(); g.fill(); g.stroke(); }
-    else if (en.kind === 'bomber') { g.beginPath(); g.ellipse(0, 0, 28, 16, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = '#ccc'; g.fillRect(-6, -22, 12, 8); }
-    else if (en.kind === 'turret') { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 6, 22, 12, 0, 0, TAU); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(0, -2, 14, 0, TAU); g.fill(); g.stroke(); const a = Math.atan2(this.py - en.y, this.px - en.x); g.save(); g.rotate(a); g.fillRect(0, -4, 22, 8); g.restore(); }
-    else if (en.kind === 'wraith') { g.globalAlpha = 0.85; g.beginPath(); g.moveTo(-24, 20); g.quadraticCurveTo(-30, -30, 0, -30); g.quadraticCurveTo(30, -30, 24, 20); for (let i = 0; i < 4; i++) g.lineTo(24 - i * 16, 20 + (i % 2) * 8); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-8, -8, 4, 0, TAU); g.arc(8, -8, 4, 0, TAU); g.fill(); g.globalAlpha = 1; }
+    g.lineWidth = 2.5;
+    if (en.kind === 'bat') { const f = Math.sin(t * 18 + en.seed * 9) * 10; wing(g, -8, -2, 30, f, -1, col); wing(g, 8, -2, 30, f, 1, col); blob(g, 0, 0, 11, 13, col); horn(g, -6, -10, 9, 3, -2); horn(g, 6, -10, 9, 3, 2); eyes(g, 0, -2, 4, 3, 0, true, '#ff4a6a'); fangs(g, 0, 7, 4, 2); }
+    else if (en.kind === 'drone') { blob(g, 0, 0, 13, 11, col); g.fillStyle = '#0a1230'; g.fillRect(-8, -3, 16, 6); g.fillStyle = '#ff5a5a'; g.fillRect(-6 + Math.sin(t * 6) * 4, -2, 4, 4); g.strokeStyle = '#a8d8ff'; g.lineWidth = 3; const r = t * 40; for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * 16 - Math.cos(r) * 8, -11); g.lineTo(sx * 16 + Math.cos(r) * 8, -11); g.stroke(); g.fillStyle = '#7a8296'; g.fillRect(sx * 16 - 1.5, -11, 3, 7); } }
+    else if (en.kind === 'glider') { blob(g, 0, 2, 9, 16, col); wing(g, -5, -2, 26, 0, -1, col); wing(g, 5, -2, 26, 0, 1, col); g.fillStyle = '#ffd36b'; g.beginPath(); g.moveTo(0, 20); g.lineTo(-4, 10); g.lineTo(4, 10); g.fill(); eyes(g, 0, -4, 3.5, 2.6, 0, true, '#ffb02a'); }
+    else if (en.kind === 'bomber') { blob(g, 0, 0, 28, 16, col); g.fillStyle = 'rgba(255,255,255,.15)'; for (let i = -2; i <= 2; i++) g.fillRect(i * 9 - 2, -10, 4, 6); blob(g, 0, -15, 7, 6, '#9a9aa8'); g.fillStyle = '#222'; g.fillRect(-4, -26, 8, 8); g.fillStyle = '#ff7a2a'; g.fillRect(-2, -29 + Math.sin(t * 20) * 1.5, 4, 4); eyes(g, 0, 2, 9, 3.6, 0, true, '#ff4a4a'); g.fillStyle = '#111'; for (const sx of [-1, 1]) g.fillRect(sx * 18 - 3, 12, 6, 7); }
+    else if (en.kind === 'turret') { blob(g, 0, 8, 24, 11, '#f4f9ff'); blob(g, 0, -2, 14, 14, col); const a = Math.atan2(this.py - en.y, this.px - en.x); g.save(); g.rotate(a); const bg = g.createLinearGradient(0, -4, 0, 4); bg.addColorStop(0, '#9aa2b8'); bg.addColorStop(1, '#3a4258'); g.fillStyle = bg; g.fillRect(2, -4, 22, 8); g.fillStyle = '#ff6a3a'; g.fillRect(22, -3, 3, 6); g.strokeStyle = '#0a0c1a'; g.lineWidth = 1.2; g.strokeRect(2, -4, 22, 8); g.restore(); eyes(g, 0, -4, 5, 3, 0, true, '#ff9a3a'); }
+    else if (en.kind === 'wraith') { g.globalAlpha = 0.88; const gr = g.createLinearGradient(0, -30, 0, 28); gr.addColorStop(0, '#8a6ad0'); gr.addColorStop(1, 'rgba(60,40,120,.2)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-24, 20); g.quadraticCurveTo(-30, -30, 0, -30); g.quadraticCurveTo(30, -30, 24, 20); for (let i = 0; i < 4; i++) g.quadraticCurveTo(24 - i * 16 - 8, 28 + Math.sin(t * 6 + i) * 4, 24 - (i + 1) * 12, 20 + ((i + 1) % 2) * 8); g.closePath(); g.fill(); g.strokeStyle = 'rgba(8,10,30,.7)'; g.stroke(); g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(-8, -18, 6, 3, -0.5, 0, TAU); g.fill(); eyes(g, 0, -8, 9, 5, 0, true, '#40ffd0'); fangs(g, 0, 6, 7, 5); g.globalAlpha = 1; }
     else if (en.boss) {
-      g.beginPath(); g.ellipse(0, 0, 70, 50, 0, 0, TAU); g.fill(); g.stroke(); g.fillStyle = BIOMES[this.biome].accent; g.beginPath(); g.moveTo(-40, -30); g.lineTo(-52, -70); g.lineTo(-20, -44); g.moveTo(40, -30); g.lineTo(52, -70); g.lineTo(20, -44); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-20, -4, 11, 0, TAU); g.arc(20, -4, 11, 0, TAU); g.fill(); g.fillStyle = pal.red; g.beginPath(); g.arc(-18 + Math.sin(t) * 3, -2, 5, 0, TAU); g.arc(22 + Math.sin(t) * 3, -2, 5, 0, TAU); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 4; g.beginPath(); g.arc(0, 18, 20, 0.2, Math.PI - 0.2); g.stroke();
+      const ac = BIOMES[this.biome].accent; for (const sx of [-1, 1]) horn(g, sx * 40, -30, 44, 11, sx * 14, ac);
+      blob(g, 0, 0, 70, 50, col); g.fillStyle = 'rgba(255,255,255,.1)'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(-50 + i * 20, 30, 7, 3, 0, 0, TAU); g.fill(); }
+      eyes(g, 0, -6, 24, 12, Math.sin(t) * 0.6, true, pal.red); fangs(g, 0, 24, 24, 6);
       if ((en as any).kind2 === 'charge' && en.pt < 1) { g.strokeStyle = 'rgba(255,80,80,.6)'; g.lineWidth = 6; g.setLineDash([12, 10]); g.beginPath(); g.moveTo(0, 50); g.lineTo(0, 900); g.stroke(); g.setLineDash([]); }
     }
     g.filter = 'none'; if (slow) { g.strokeStyle = '#a8e6ff'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, en.r + 4, 0, TAU); g.stroke(); } if (en.burn > 0) { g.fillStyle = '#ff9a3c'; g.beginPath(); g.arc(8, -en.r, 4, 0, TAU); g.fill(); }

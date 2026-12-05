@@ -67,3 +67,9 @@ Design, code, procedural art and music by Claude (Anthropic) with JECK. Merry Ch
 ## The Lost Toys (v1.7)
 
 Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, wind-up mouse, tin robot, jug-band critters and more) are scattered through all five 3D modes. Walk up to one to meet it: it is saved to your collection (`Lost toys n/17` in the HUD), and in the walking modes up to five follow you. Characters now have contact shadows, outlines and slope-aligned feet so they sit on the snow instead of blending into it.
+
+## v1.8: iPhone-style UI and detailed sprites
+
+- All 2D and 3D menus now use an iOS look with square corners: frosted-glass sheets, hairline separators, filled and tinted buttons, switches, grouped Settings lists with chevron rows, navigation bars with a back button, an iOS-style hub with a status bar and app-icon tiles.
+- 3D pause/start sheet, HUD pills, toasts, touch buttons and the tower bar are glass panels.
+- Sprites were redrawn at much higher detail: cached 2x snow spheres with grain and rim light, snowmen with pebble eyes, brows, ridged carrots, coal smiles, knit scarves and mittenless twig arms, detailed hats, trees with ornaments and a star, gifts with bows, faceted stars, candy canes, and a shared creature kit (shaded bodies, horns, wings, fangs, eyes) used by every enemy and boss.

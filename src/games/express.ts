@@ -1,6 +1,6 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, mulberry32, rr, ri, pick, Rng, dist } from '../engine/util';
-import { pal, drawSnowman, drawGift, drawStar, sky, drawTree, drawCandyCane, SnowmanLook } from '../engine/gfx';
+import { pal, drawSnowman, drawGift, drawStar, sky, drawTree, drawCandyCane, SnowmanLook, blob, eyes, horn, wing, fangs } from '../engine/gfx';
 import { text, panel, bar } from '../engine/ui';
 import type { Engine } from '../engine/engine';
 
@@ -369,9 +369,24 @@ class Run implements LevelRun {
     }
   }
   drawEnemy(g: CanvasRenderingContext2D, en: Enemy, t: number) {
-    if (en.type === 'walk') { const f = en.vx > 0 ? 1 : -1; g.save(); g.translate(en.x + en.w / 2, en.y + en.h); g.scale(f, 1); g.fillStyle = '#7a3a2a'; g.beginPath(); g.ellipse(0, -18, 17, 18, 0, 0, TAU); g.fill(); g.fillStyle = '#c24a3a'; g.beginPath(); g.moveTo(-14, -30); g.lineTo(-8, -46); g.lineTo(-2, -32); g.moveTo(14, -30); g.lineTo(8, -46); g.lineTo(2, -32); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-5, -22, 4, 0, TAU); g.arc(7, -22, 4, 0, TAU); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(-4, -22, 2, 0, TAU); g.arc(8, -22, 2, 0, TAU); g.fill(); g.fillRect(-7 + Math.sin(t * 10) * 2, -8, 14, 3); g.restore(); }
-    else if (en.type === 'fly') { g.save(); g.translate(en.x + en.w / 2, en.y + en.h / 2); g.fillStyle = '#5a2a6a'; g.beginPath(); g.ellipse(0, 0, 14, 12, 0, 0, TAU); g.fill(); const fl = Math.sin(t * 20) * 8; g.beginPath(); g.moveTo(-10, 0); g.lineTo(-30, -10 + fl); g.lineTo(-14, 8); g.moveTo(10, 0); g.lineTo(30, -10 + fl); g.lineTo(14, 8); g.fill(); g.fillStyle = pal.pink; g.beginPath(); g.arc(-4, -2, 2.5, 0, TAU); g.arc(4, -2, 2.5, 0, TAU); g.fill(); g.restore(); }
-    else { g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(en.ox, en.y + 20); g.lineTo(en.ox + en.range + en.w, en.y + 20); g.stroke(); g.save(); g.translate(en.x + en.w / 2, en.y + en.h / 2); g.rotate(t * 10); g.fillStyle = '#d5d9e6'; g.beginPath(); for (let i = 0; i < 20; i++) { const r2 = i % 2 ? 14 : 22; g.lineTo(Math.cos((i / 20) * TAU) * r2, Math.sin((i / 20) * TAU) * r2); } g.closePath(); g.fill(); g.fillStyle = '#7a8296'; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill(); g.restore(); }
+    if (en.type === 'walk') {
+      const f = en.vx > 0 ? 1 : -1, st = Math.sin(t * 10); g.save(); g.translate(en.x + en.w / 2, en.y + en.h); g.scale(f, 1);
+      g.fillStyle = 'rgba(10,20,60,.28)'; g.beginPath(); g.ellipse(0, 0, 16, 4, 0, 0, TAU); g.fill();
+      g.fillStyle = '#2a1a30'; g.beginPath(); g.ellipse(-7 + st * 3, -2, 7, 4, 0, 0, TAU); g.ellipse(7 - st * 3, -2, 7, 4, 0, 0, TAU); g.fill();
+      blob(g, 0, -18, 17, 18, '#7a3a2a'); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(-14, -8); g.quadraticCurveTo(0, -2, 14, -8); g.stroke(); g.setLineDash([]);
+      horn(g, -9, -32, 15, 4.5, -2, '#f0d8c0'); horn(g, 9, -32, 15, 4.5, 2, '#f0d8c0'); eyes(g, 3, -22, 6, 3.6, 0.6, true, '#ffd36b'); fangs(g, 4, -10 + Math.sin(t * 10) * 0.8, 6, 3);
+      g.restore();
+    } else if (en.type === 'fly') {
+      g.save(); g.translate(en.x + en.w / 2, en.y + en.h / 2); const fl = Math.sin(t * 20) * 8; wing(g, -9, 0, 30, fl, -1, '#7a4a9a'); wing(g, 9, 0, 30, fl, 1, '#7a4a9a');
+      blob(g, 0, 0, 14, 12, '#5a2a6a'); horn(g, -6, -9, 9, 3, -2); horn(g, 6, -9, 9, 3, 2); eyes(g, 0, -2, 5, 3.2, 0, true, pal.pink); fangs(g, 0, 7, 5, 3); g.restore();
+    } else {
+      g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(en.ox, en.y + 20); g.lineTo(en.ox + en.range + en.w, en.y + 20); g.stroke();
+      g.save(); g.translate(en.x + en.w / 2, en.y + en.h / 2); g.rotate(t * 10);
+      const sg = g.createRadialGradient(-6, -6, 2, 0, 0, 24); sg.addColorStop(0, '#f4f7ff'); sg.addColorStop(0.6, '#b8c0d8'); sg.addColorStop(1, '#6a7490');
+      g.fillStyle = sg; g.beginPath(); for (let i = 0; i < 24; i++) { const r2 = i % 2 ? 14 : 23; g.lineTo(Math.cos((i / 24) * TAU) * r2, Math.sin((i / 24) * TAU) * r2); } g.closePath(); g.fill(); g.strokeStyle = '#1a2036'; g.lineWidth = 1.6; g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(Math.cos(i * 1.05) * 6, Math.sin(i * 1.05) * 6); g.lineTo(Math.cos(i * 1.05) * 17, Math.sin(i * 1.05) * 17); g.stroke(); }
+      blob(g, 0, 0, 6, 6, '#7a8296'); g.fillStyle = '#1a2036'; g.beginPath(); g.arc(0, 0, 2, 0, TAU); g.fill(); g.restore();
+    }
   }
   drawBoss(g: CanvasRenderingContext2D, b: Boss, t: number) {
     const cx = b.x + b.w / 2, wd = WORLDS[this.world], dazed = b.state === 'stun';
@@ -379,11 +394,12 @@ class Run implements LevelRun {
     const sh = dazed ? Math.sin(t * 30) * 3 : 0; g.save(); g.translate(cx + sh, b.y + b.h); if (b.inv > 0 && Math.floor(b.inv * 14) % 2) g.globalAlpha = 0.5;
     g.fillStyle = wd.accent; g.strokeStyle = '#111'; g.lineWidth = 3;
     const body = ['#c9d9ee', '#c1783f', '#9aa2b8', '#6fd6c4', '#5a9acb', '#6a3aa8'][this.world];
-    g.fillStyle = body; g.beginPath(); g.ellipse(0, -50, 50, 54, 0, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, -96, 34, 28, 0, 0, TAU); g.fillStyle = body; g.fill(); g.stroke();
-    g.fillStyle = dazed ? '#ffe36a' : pal.red; g.beginPath(); g.arc(-12, -98, 6, 0, TAU); g.arc(12, -98, 6, 0, TAU); g.fill();
+    blob(g, 0, -50, 50, 54, body); g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(-24 + i * 12, -34 + (i % 2) * 14, 5, 3, 0, 0, TAU); g.fill(); }
+    for (const sx of [-1, 1]) horn(g, sx * 30, -112, 38, 10, sx * 10, wd.accent);
+    blob(g, 0, -96, 34, 28, body);
+    eyes(g, 0, -98, 12, 6.5, 0, !dazed, dazed ? '#ffe36a' : pal.red);
     if (dazed) { g.strokeStyle = '#111'; g.lineWidth = 2; for (const sx of [-12, 12]) { g.beginPath(); g.moveTo(sx - 4, -102); g.lineTo(sx + 4, -94); g.moveTo(sx + 4, -102); g.lineTo(sx - 4, -94); g.stroke(); } drawStar(g, Math.sin(t * 5) * 30, -128, 8, pal.gold, t * 4); drawStar(g, Math.cos(t * 5) * 30, -128, 8, pal.gold, -t * 4); }
-    g.fillStyle = '#111'; g.fillRect(-14, -84, 28, 4); g.beginPath(); g.moveTo(-34, -112); g.lineTo(-44, -140); g.lineTo(-20, -118); g.moveTo(34, -112); g.lineTo(44, -140); g.lineTo(20, -118); g.fillStyle = wd.accent; g.fill();
+    else fangs(g, 0, -82, 14, 5);
     g.restore(); g.globalAlpha = 1;
   }
   drawPlayer(g: CanvasRenderingContext2D) {

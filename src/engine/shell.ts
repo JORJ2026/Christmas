@@ -1,7 +1,7 @@
 import { W, H, fmtTime, clamp } from './util';
 import { Scene, Engine } from './engine';
 import { pal, sky, drawSnowman, drawTree, rrect, village, stringLights } from './gfx';
-import { Ui, text, wrap, panel, stars, center } from './ui';
+import { Ui, text, wrap, panel, stars, center, navBar } from './ui';
 import { save } from './save';
 
 export interface ShopItem { id: string; name: string; desc: string; cost: number; max?: number }
@@ -161,7 +161,7 @@ export class GameShell implements Scene {
     const ui = this.ui;
     switch (this.mode) {
       case 'title': {
-        d.emblem?.(g, W / 2, 330, this.t);
+        d.emblem?.(g, W / 2, 400, this.t);
         text(g, d.title, W / 2, 140, 76, '#fff', 'center', true, true);
         text(g, d.tagline, W / 2, 185, 24, pal.ice, 'center');
         const has = p.seconds > 0 || p.unlocked > 0;
@@ -182,8 +182,7 @@ export class GameShell implements Scene {
         break;
       }
       case 'select': {
-        text(g, d.title, 60, 80, 44, '#fff', 'left', true, true);
-        text(g, `Coins: ${p.coins} · ★ ${p.stars.reduce((a, b) => a + b, 0)}/${this.totalLevels * 3}`, W - 60, 70, 26, pal.gold, 'right', true);
+        navBar(g, 0, 0, W, d.title, `Coins ${p.coins} · ★ ${p.stars.reduce((a, b) => a + b, 0)}/${this.totalLevels * 3}`); ui.button(g, e, 'back', 12, 8, 96, 36, '‹ Back', { color: '#3a3f7a', size: 15 });
         const cols = Math.min(8, Math.max(5, Math.ceil(Math.sqrt(this.totalLevels * 1.6))));
         const bw = Math.min(140, (W - 120 - (cols - 1) * 14) / cols), bh = 84;
         const rows = Math.ceil(this.totalLevels / cols);
@@ -199,7 +198,6 @@ export class GameShell implements Scene {
         }
         if (this.hoverLevel >= 0 && e.input.mx > 0) { const i = this.hoverLevel, nm = d.levelName(i) + (p.bests?.[String(i)] ? ` · best ${fmtTime(p.bests[String(i)])}` : ''); g.font = '16px system-ui'; const tw = g.measureText(nm).width + 24; const tx = clamp(e.input.mx + 14, 8, W - tw - 8), ty = clamp(e.input.my + 20, 8, H - 40); g.fillStyle = 'rgba(8,16,44,.95)'; g.fillRect(tx, ty, tw, 30); text(g, nm, tx + 12, ty + 21, 16, '#fff'); this.hoverLevel = -1; }
         const by = 600;
-        ui.button(g, e, 'back', 60, by, 180, 56, 'Back', { color: '#3a3f7a' });
         if (d.shop) ui.button(g, e, 'shop', 270, by, 180, 56, 'Shop', { sub: `${p.coins} coins` });
         if (p.finished) ui.button(g, e, 'credits', 480, by, 180, 56, 'Credits', { color: '#3a3f7a' });
         const total = Array.from({ length: d.campaignLevels }, (_, i) => d.levelMinutes(i)).reduce((a, b) => a + b, 0);
@@ -233,8 +231,7 @@ export class GameShell implements Scene {
         break;
       }
       case 'shop': {
-        text(g, 'Workshop shop', 60, 80, 44, '#fff', 'left', true, true);
-        text(g, `Coins: ${p.coins}`, W - 60, 70, 26, pal.gold, 'right', true);
+        navBar(g, 0, 0, W, 'Workshop shop', `Coins ${p.coins}`); ui.button(g, e, 'back', 12, 8, 96, 36, '‹ Back', { color: '#3a3f7a', size: 15 });
         const items = d.shop ?? [];
         const cols = items.length > 8 ? 3 : 2, w = (W - 120 - (cols - 1) * 16) / cols, h = items.length > 12 ? 58 : 72;
         items.forEach((it, i) => {
@@ -244,7 +241,6 @@ export class GameShell implements Scene {
             enabled: own < max && p.coins >= cost, size: 18, sub: own >= max ? 'Owned' : `${cost} coins — ${it.desc}`,
           });
         });
-        ui.button(g, e, 'back', 60, 640, 160, 50, 'Back', { color: '#3a3f7a' });
         break;
       }
       case 'credits': {

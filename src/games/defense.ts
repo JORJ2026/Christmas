@@ -1,6 +1,6 @@
 import { GameDef, LevelRun, LevelCtx, ShopItem } from '../engine/shell';
 import { W, H, TAU, clamp, dist, mulberry32, rr, ri, pick, Rng, rand } from '../engine/util';
-import { pal, drawSnowman, drawTree, rrect, sphere, drawStar } from '../engine/gfx';
+import { pal, drawSnowman, drawTree, rrect, sphere, drawStar, blob, eyes, horn, wing, fangs } from '../engine/gfx';
 import { text, panel, bar, Ui, wrap } from '../engine/ui';
 import type { Engine } from '../engine/engine';
 
@@ -310,12 +310,15 @@ class Run implements LevelRun {
     if (en.t !== 'flyer') { g.fillStyle = 'rgba(10,20,60,.25)'; g.beginPath(); g.ellipse(0, en.r * 0.8, en.r, en.r * 0.35, 0, 0, TAU); g.fill(); }
     if (en.flash > 0) g.filter = 'brightness(2)';
     const bob = Math.sin(t * 8 + en.id) * 2;
-    g.fillStyle = df.col; g.beginPath(); g.arc(0, bob, en.r, 0, TAU); g.fill(); g.strokeStyle = '#1a1226'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#c24a3a'; g.beginPath(); g.moveTo(-en.r * 0.7, -en.r * 0.5 + bob); g.lineTo(-en.r * 0.4, -en.r * 1.4 + bob); g.lineTo(-en.r * 0.05, -en.r * 0.7 + bob); g.moveTo(en.r * 0.7, -en.r * 0.5 + bob); g.lineTo(en.r * 0.4, -en.r * 1.4 + bob); g.lineTo(en.r * 0.05, -en.r * 0.7 + bob); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(-en.r * 0.35, -en.r * 0.1 + bob, en.r * 0.22, 0, TAU); g.arc(en.r * 0.35, -en.r * 0.1 + bob, en.r * 0.22, 0, TAU); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(-en.r * 0.3, -en.r * 0.1 + bob, en.r * 0.1, 0, TAU); g.arc(en.r * 0.4, -en.r * 0.1 + bob, en.r * 0.1, 0, TAU); g.fill();
+    if (en.t === 'flyer') { const f = Math.sin(t * 20) * 6; wing(g, -en.r * 0.7, bob, en.r * 2.6, f, -1, '#9a6ad0'); wing(g, en.r * 0.7, bob, en.r * 2.6, f, 1, '#9a6ad0'); }
+    blob(g, 0, bob, en.r, en.r, df.col);
+    // toy-soldier details: stitched seam, little feet, horns, glowing eyes and a fanged grin
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(-en.r * 0.9, bob + en.r * 0.3); g.quadraticCurveTo(0, bob + en.r * 0.55, en.r * 0.9, bob + en.r * 0.3); g.stroke(); g.setLineDash([]);
+    if (en.t !== 'flyer') { const st = Math.sin(t * 8 + en.id) * 2; g.fillStyle = '#2a1a30'; g.beginPath(); g.ellipse(-en.r * 0.4 + st, bob + en.r * 0.95, en.r * 0.28, en.r * 0.16, 0, 0, TAU); g.ellipse(en.r * 0.4 - st, bob + en.r * 0.95, en.r * 0.28, en.r * 0.16, 0, 0, TAU); g.fill(); }
+    horn(g, -en.r * 0.55, bob - en.r * 0.65, en.r * 0.8, en.r * 0.22, -en.r * 0.15, '#f0d8c0'); horn(g, en.r * 0.55, bob - en.r * 0.65, en.r * 0.8, en.r * 0.22, en.r * 0.15, '#f0d8c0');
+    eyes(g, 0, bob - en.r * 0.12, en.r * 0.36, en.r * 0.2, 0.3, true, '#c82a3a'); fangs(g, 0, bob + en.r * 0.4, en.r * 0.34, 4);
     if (en.t === 'tank') { g.strokeStyle = '#a8b4d0'; g.lineWidth = 4; g.beginPath(); g.arc(0, bob, en.r + 3, -0.8, 0.8); g.stroke(); }
     if (en.t === 'healer') { g.fillStyle = '#fff'; g.fillRect(-2, -en.r - 10, 4, 12); g.fillRect(-6, -en.r - 6, 12, 4); }
-    if (en.t === 'flyer') { const f = Math.sin(t * 20) * 6; g.fillStyle = '#9a6ad0'; g.beginPath(); g.moveTo(-en.r, 0); g.lineTo(-en.r * 2.2, -8 + f); g.lineTo(-en.r * 0.6, 6); g.moveTo(en.r, 0); g.lineTo(en.r * 2.2, -8 + f); g.lineTo(en.r * 0.6, 6); g.fill(); }
     if (en.t === 'boss') { g.fillStyle = pal.gold; g.beginPath(); g.moveTo(-18, -en.r - 2); g.lineTo(-18, -en.r - 18); g.lineTo(-8, -en.r - 8); g.lineTo(0, -en.r - 22); g.lineTo(8, -en.r - 8); g.lineTo(18, -en.r - 18); g.lineTo(18, -en.r - 2); g.fill(); }
     g.filter = 'none';
     if (en.stun > 0) { g.fillStyle = pal.gold; g.font = '14px system-ui'; g.textAlign = 'center'; g.fillText('✦ ✦', 0, -en.r - 8); }

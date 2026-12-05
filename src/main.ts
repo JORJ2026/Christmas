@@ -2,7 +2,7 @@ import { Engine, Scene } from './engine/engine';
 import { GameShell, GameDef, loadProfile } from './engine/shell';
 import { W, H, fmtTime } from './engine/util';
 import { pal, sky, drawSnowman, drawTree, village, stringLights } from './engine/gfx';
-import { Ui, text, panel, stars, wrap } from './engine/ui';
+import { Ui, text, panel, stars, wrap, ios, navBar, group, sectionHeader } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
 import { saveSettings, save } from './engine/save';
 import { isMobile, isIOS, isStandalone, isCoarse } from './engine/device';
@@ -112,75 +112,85 @@ class Hub implements Scene {
     const hl = g.createLinearGradient(0, H - 110, 0, H); hl.addColorStop(0, '#f4f9ff'); hl.addColorStop(1, '#b6cdee'); g.fillStyle = hl; g.beginPath(); g.moveTo(0, H);
     for (let x = 0; x <= W; x += 40) g.lineTo(x, H - 70 + Math.sin(x * 0.01) * 16);
     g.lineTo(W, H); g.fill();
-    stringLights(g, this.t, 8, 2);
     for (let i = 0; i < 8; i++) drawTree(g, 60 + i * 175, H - 60 + (i % 2) * 12, 1 + (i % 3) * 0.2, true, true, this.t);
     e.snow.draw(g, e.settings.quality === 'low' ? 40 : undefined);
-    g.save(); g.shadowColor = 'rgba(160,210,255,.9)'; g.shadowBlur = 28; text(g, 'FROSTBOUND', W / 2, 98, 74, '#fff', 'center', true, true); g.restore();
+    // iOS status bar: clock, signal, battery
+    { const d = new Date(), hh = d.getHours() % 12 || 12, mm = String(d.getMinutes()).padStart(2, '0'); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, 0, W, 30); text(g, `${hh}:${mm}`, 24, 21, 15, '#fff', 'left', true);
+      for (let i = 0; i < 4; i++) { g.fillStyle = '#fff'; g.fillRect(W - 120 + i * 6, 20 - i * 3 - 3, 4, 3 + i * 3); } text(g, 'Frostbound', W - 140, 21, 13, ios.label2, 'right');
+      g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(W - 78.5, 9.5, 30, 14); g.fillStyle = ios.green; g.fillRect(W - 76, 12, 22, 9); g.fillStyle = '#fff'; g.fillRect(W - 47, 13, 3, 7); }
+    if (this.page !== 'settings') { g.save(); g.shadowColor = 'rgba(160,210,255,.7)'; g.shadowBlur = 24; text(g, 'Frostbound', 40, 98, 48, '#fff', 'left', true); g.restore(); }
     let totalStars = 0; for (const gm of GAMES) totalStars += loadProfile(gm.id, META[gm.id].levels).stars.reduce((a, b) => a + b, 0);
-    text(g, `Five Christmas games starring a very determined snowman  ·  ★ ${totalStars} collected`, W / 2, 130, 22, pal.ice, 'center');
+    text(g, `Five Christmas games starring a very determined snowman  ·  ★ ${totalStars} collected`, 42, 130, 18, ios.label2, 'left');
     for (let i = 0; i < 7; i++) { const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + i * 1.7); g.globalAlpha = tw; g.fillStyle = pal.gold; g.beginPath(); g.arc(W / 2 - 300 + i * 100 + Math.sin(i) * 20, 40 + Math.cos(i * 2) * 14, 2 + tw * 2, 0, 6.3); g.fill(); } g.globalAlpha = 1;
     if (this.page !== 'main') this.hidePreview();
     if (this.page === 'settings') return this.drawSettings(g);
     const order = GAMES.map((x) => x.id); this.hoverInfo = null;
     order.forEach((id, i) => {
       const m = META[id], row = i < 3 ? 0 : 1, n = row === 0 ? 3 : 2, idx = row === 0 ? i : i - 3;
-      const cw = 360, ch = 200, gap = 30, total = n * cw + (n - 1) * gap;
-      const x = (W - total) / 2 + idx * (cw + gap), y = 170 + row * (ch + 24);
+      const cw = 360, ch = 190, gap = 30, total = n * cw + (n - 1) * gap;
+      const x = (W - total) / 2 + idx * (cw + gap), y = 176 + row * (ch + 28);
       const hov = e.input.mx > x && e.input.mx < x + cw && e.input.my > y && e.input.my < y + ch;
       g.save(); if (hov) { g.translate(0, -4); }
-      const d3 = default3d(), b3 = { x: x + cw - 96, y: y + ch - 52, w: 82, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h; const pv = (hov || hov3) && !isCoarse && this.page === 'main';
+      const d3 = default3d(), b3 = { x: x + cw - 104, y: y + ch - 52, w: 88, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h; const pv = (hov || hov3) && !isCoarse && this.page === 'main';
       if (hov || hov3) this.hoverInfo = { id, x, y, cw, ch, b3, onBtn: hov3, d3 };
       this.ui.btns.push({ id: d3 ? `g:${id}` : `g3:${id}`, ...b3, enabled: true });
       this.ui.btns.push({ id: d3 ? `g3:${id}` : `g:${id}`, x, y, w: cw, h: ch, enabled: true });
-      g.fillStyle = m.color; g.globalAlpha = 0.95; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.fill(); g.globalAlpha = 1;
-      g.strokeStyle = hov ? pal.gold : 'rgba(255,255,255,.4)'; g.lineWidth = hov ? 4 : 2; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.stroke();
+      panel(g, x, y, cw, ch, hov ? 0.9 : 0.78);
+      // app-icon tile (square), tinted with the game's colour, snowman clipped inside
+      const ix = x + 16, iy = y + 16, isz = 120;
+      g.save(); g.beginPath(); g.rect(ix, iy, isz, isz); g.clip();
+      const ig = g.createLinearGradient(0, iy, 0, iy + isz); ig.addColorStop(0, m.color); ig.addColorStop(1, '#0b1430'); g.fillStyle = ig; g.fillRect(ix, iy, isz, isz);
+      g.fillStyle = 'rgba(255,255,255,.08)'; for (let k = 0; k < 14; k++) g.fillRect(ix + ((k * 53) % isz), iy + ((k * 37 + this.t * 8 * (1 + (k % 3))) % isz), 2, 2);
       const looks = [{ hat: 'top' as const, scarf: pal.bad }, { hat: 'santa' as const, scarf: pal.teal }, { hat: 'beanie' as const, scarf: pal.gold }, { hat: 'crown' as const, scarf: pal.pink }, { hat: 'wizard' as const, scarf: pal.ice }];
-      if (!pv) drawSnowman(g, x + 70, y + 150, 1.5, { ...looks[i], hatColor: pal.ink, tilt: Math.sin(this.t * 2 + i) * 0.05, mood: 'grin' });
-      if (!pv) text(g, m.title, x + 140, y + 60, 28, '#fff', 'left', true);
-      if (!pv) text(g, m.tag, x + 140, y + 90, 18, 'rgba(255,255,255,.85)', 'left');
-      const p = loadProfile(id, m.levels);
-      const done = p.stars.filter((s) => s > 0).length;
-      if (!pv) text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
-      if (!pv) text(g, d3 ? 'Play 3D ▶' : p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
-      g.save(); g.fillStyle = hov3 ? '#ffd36b' : '#0b1430'; g.strokeStyle = pal.gold; g.lineWidth = 2; g.beginPath(); g.roundRect(b3.x, b3.y, b3.w, b3.h, 10); g.fill(); g.stroke(); g.restore();
-      text(g, d3 ? '2D' : '3D ◆', b3.x + b3.w / 2, b3.y + 26, 19, hov3 ? '#0b1430' : pal.gold, 'center', true);
-      if (p.seconds === 0 && !pv) { g.fillStyle = pal.gold; g.beginPath(); g.roundRect(x + cw - 64, y + 12, 52, 24, 12); g.fill(); text(g, 'NEW', x + cw - 38, y + 29, 14, pal.ink, 'center', true); }
+      if (!pv) drawSnowman(g, ix + isz / 2, iy + isz - 6, 1.02, { ...looks[i], hatColor: pal.ink, tilt: Math.sin(this.t * 2 + i) * 0.05, mood: 'grin' });
+      g.restore(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; g.strokeRect(ix + 0.5, iy + 0.5, isz - 1, isz - 1);
+      const p = loadProfile(id, m.levels), done = p.stars.filter((s) => s > 0).length;
+      if (!pv) {
+        text(g, m.title, x + 150, y + 44, 24, '#fff', 'left', true);
+        text(g, m.tag, x + 150, y + 68, 15, ios.label2, 'left');
+        const pw = cw - 166; g.fillStyle = 'rgba(118,118,128,.36)'; g.fillRect(x + 150, y + 88, pw, 4); g.fillStyle = ios.blue; g.fillRect(x + 150, y + 88, pw * (done / m.levels), 4);
+        text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 150, y + 112, 13, ios.label2, 'left');
+        if (p.seconds === 0) { g.fillStyle = ios.orange; g.fillRect(x + cw - 56, y + 10, 46, 20); text(g, 'NEW', x + cw - 33, y + 25, 12, '#000', 'center', true); }
+        g.fillStyle = hov && !hov3 ? '#3395ff' : ios.blue; g.fillRect(x + 16, y + ch - 52, cw - 132, 38); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 16, y + ch - 52, cw - 132, 1);
+        text(g, d3 ? 'Play 3D' : p.seconds > 0 ? 'Continue' : 'Play 2D', x + 16 + (cw - 132) / 2, y + ch - 26, 18, '#fff', 'center', true);
+      }
+      g.fillStyle = hov3 ? 'rgba(255,255,255,.28)' : ios.fill; g.fillRect(b3.x, b3.y, b3.w, b3.h); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.strokeRect(b3.x + 0.5, b3.y + 0.5, b3.w - 1, b3.h - 1);
+      text(g, d3 ? '2D' : '3D', b3.x + b3.w / 2, b3.y + 26, 18, '#fff', 'center', true);
       g.restore();
     });
     this.updatePreview();
-    this.ui.button(g, e, 'settings', W - 190, 30, 160, 46, 'Settings', { color: '#3a3f7a', size: 20 });
+    this.ui.button(g, e, 'settings', W - 190, 62, 150, 44, 'Settings', { color: '#3a3f7a', size: 18 });
     text(g, `Original art, music & code · no external assets · M mute · F fullscreen · v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`, W / 2, H - 14, 14, 'rgba(255,255,255,.6)', 'center');
     if (this.page === 'loading') { panel(g, W / 2 - 150, H / 2 - 40, 300, 80); text(g, this.msg, W / 2, H / 2 + 8, 26, '#fff', 'center', true); }
   }
   drawSettings(g: CanvasRenderingContext2D) {
-    const e = this.e, s = e.settings;
-    panel(g, 140, 150, W - 280, 550, 0.92);
-    text(g, 'Settings', 180, 205, 36, '#fff', 'left', true);
-    const slider = (id: 'master' | 'music' | 'sfx', label: string, y: number) => {
-      text(g, label, 180, y + 8, 20, '#fff'); const x = 320, w = 260;
-      this.ui.btns.push({ id, x, y: y - 8, w, h: 22, enabled: true });
-      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x, y - 2, w, 10); g.fillStyle = pal.gold; g.fillRect(x, y - 2, w * s[id], 10);
-      g.beginPath(); g.arc(x + w * s[id], y + 3, 10, 0, 6.3); g.fill();
+    const e = this.e, s = e.settings, ui = this.ui;
+    const px = 120, py = 96, pw = W - 240, ph = 610;
+    panel(g, px, py, pw, ph, 0.9);
+    navBar(g, px, py, pw, 'Settings');
+    ui.button(g, e, 'close', px + pw - 110, py + 8, 96, 36, 'Done', { size: 16 });
+    const L = px + 24, LW = 470, rh = 38;
+    let y = py + 80;
+    sectionHeader(g, L, y - 8, 'Sound'); y += 4; group(g, L, y, LW, 3, rh);
+    const slider = (id: 'master' | 'music' | 'sfx', label: string, yy: number) => {
+      text(g, label, L + 16, yy + 25, 16, '#fff'); const x = L + 150, w = LW - 180;
+      ui.btns.push({ id, x, y: yy + 4, w, h: 30, enabled: true });
+      g.fillStyle = 'rgba(118,118,128,.5)'; g.fillRect(x, yy + 17, w, 4); g.fillStyle = ios.blue; g.fillRect(x, yy + 17, w * s[id], 4);
+      g.fillStyle = '#fff'; g.fillRect(x + w * s[id] - 5, yy + 9, 10, 20); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x + w * s[id] - 5, yy + 26, 10, 3);
     };
-    slider('master', 'Master', 250); slider('music', 'Music', 295); slider('sfx', 'Effects', 340);
-    const on = (b: boolean) => (b ? 'On' : 'Off');
-    this.ui.button(g, e, 'rm', 180, 372, 400, 38, `Reduced motion: ${on(s.reducedMotion)}`, { size: 18 });
-    this.ui.button(g, e, 'cb', 180, 414, 400, 38, `Colorblind-safe colors: ${on(s.colorblind)}`, { size: 18 });
-    this.ui.button(g, e, 'ql', 180, 456, 400, 38, `Quality: ${s.quality}`, { size: 18 });
-    this.ui.button(g, e, 'diff', 180, 498, 400, 38, `Difficulty: ${s.difficulty}`, { size: 18 });
-    text(g, 'Key bindings (click to remap)', 640, 250, 22, pal.gold, 'left', true);
-    ACTIONS.forEach((a, i) => {
-      const y = 270 + i * 44;
-      this.ui.button(g, e, `key:${a}`, 640, y, 460, 38, this.rebind === a ? `${a}: press a key…` : `${a}: ${e.input.bindings[a].map(keyName).join(' / ')}`, { size: 16 });
-    });
-    this.ui.button(g, e, 'resetkeys', 640, 630, 220, 34, 'Reset keys', { size: 16, color: '#3a3f7a' });
-    this.ui.button(g, e, 'dm', 400, 584, 180, 34, `Default: ${default3d() ? '3D' : '2D'}`, { size: 14 });
-    this.ui.button(g, e, 'gfx', 180, 584, 214, 34, `3D graphics: ${GFX_NAMES[s.gfx] ?? s.gfx}`, { size: 14 });
-    this.ui.button(g, e, 'shake', 180, 542, 190, 34, `Screen shake: ${on(s.shake)}`, { size: 14 });
-    this.ui.button(g, e, 'fps', 380, 542, 200, 34, `FPS counter: ${on(s.showFps)}`, { size: 14 });
-    this.ui.button(g, e, 'resetall', 880, 630, 240, 34, this.confirmReset > 0 ? 'Click again to ERASE' : 'Erase all progress', { size: 14, color: '#8a2a3a' });
-    this.ui.button(g, e, 'close', 180, 628, 400, 40, 'Done');
-    wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', 640, 688, 480, 18, 13, pal.ice);
+    slider('master', 'Master', y); slider('music', 'Music', y + rh); slider('sfx', 'Effects', y + rh * 2); y += rh * 3 + 30;
+    sectionHeader(g, L, y - 8, 'Gameplay'); y += 4; group(g, L, y, LW, 4, rh);
+    ui.toggle(g, e, 'rm', L, y, 'Reduced motion', s.reducedMotion, LW, rh); ui.toggle(g, e, 'cb', L, y + rh, 'Colorblind-safe colors', s.colorblind, LW, rh);
+    ui.toggle(g, e, 'shake', L, y + rh * 2, 'Screen shake', s.shake, LW, rh); ui.toggle(g, e, 'fps', L, y + rh * 3, 'FPS counter', s.showFps, LW, rh); y += rh * 4 + 30;
+    sectionHeader(g, L, y - 8, 'Display'); y += 4; group(g, L, y, LW, 4, rh);
+    ui.row(g, e, 'ql', L, y, 'Quality', s.quality, LW, rh); ui.row(g, e, 'diff', L, y + rh, 'Difficulty', s.difficulty, LW, rh);
+    ui.row(g, e, 'gfx', L, y + rh * 2, '3D graphics', GFX_NAMES[s.gfx] ?? s.gfx, LW, rh); ui.row(g, e, 'dm', L, y + rh * 3, 'Default mode', default3d() ? '3D' : '2D', LW, rh);
+    const R = L + LW + 30, RW = pw - LW - 78; y = py + 80;
+    sectionHeader(g, R, y - 8, 'Key bindings'); y += 4; group(g, R, y, RW, ACTIONS.length, 40);
+    ACTIONS.forEach((a, i) => ui.row(g, e, `key:${a}`, R, y + i * 40, a[0].toUpperCase() + a.slice(1), this.rebind === a ? 'press a key…' : e.input.bindings[a].map(keyName).join(' / '), RW, 40));
+    y += ACTIONS.length * 40 + 20; ui.button(g, e, 'resetkeys', R, y, RW, 38, 'Reset keys', { size: 16, color: '#3a3f7a' });
+    y += 52; ui.button(g, e, 'resetall', R, y, RW, 38, this.confirmReset > 0 ? 'Tap again to ERASE' : 'Erase all progress', { size: 16, color: '#8a2a3a' });
+    wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', R, y + 66, RW, 18, 13, ios.label2);
     saveSettings(s);
   }
 }
