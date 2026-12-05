@@ -48,13 +48,13 @@ export class GameShell implements Scene {
   get bloomAmt() { return this.mode === 'play' && this.run ? this.run.bloom ?? 0.4 : 0.4; }
   get pausable() { return this.mode === 'play' && this.run?.state === 'playing'; }
 
-  constructor(public e: Engine, public def: GameDef, public exit: () => void) {
+  constructor(public e: Engine, public def: GameDef, public leave: () => void) {
     this.totalLevels = def.campaignLevels + (def.bonusLevels ?? 0);
     this.profile = loadProfile(def.id, this.totalLevels);
   }
   enter() { this.e.music(this.def.theme, 0.25); this.e.onQuitGame = () => this.endRun(); this.e.onRestart = () => { if (this.mode === 'play') { this.run?.dispose?.(); this.startLevel(this.level); } }; }
   pauseInfo() { return [`${this.def.title} · ${this.def.levelName(this.level)}`, `Time in level ${fmtTime(this.runTime)}`, ...(this.run?.pauseLines?.() ?? []), ...this.def.controls.slice(0, 2)]; }
-  exitScene() { this.exit(); }
+  exit() { this.run?.dispose?.(); this.run = null; }
   persist() { save.set(`game:${this.def.id}`, this.profile); }
   diff(): 0 | 1 | 2 { return ({ easy: 0, normal: 1, hard: 2 } as const)[this.e.settings.difficulty]; }
 
@@ -97,7 +97,7 @@ export class GameShell implements Scene {
     if (this.mode === 'credits') { this.scroll += dt * 50; if (this.scroll > 1100 || e.input.mclick) { this.mode = 'select'; } }
     const id = this.ui.clicked(e);
     if (!id) { if (this.mode === 'story' && (e.input.pressed('jump') || key('Enter'))) { const full = (this.slides[this.slide] ?? '').length; if (this.typeT * 55 < full) this.typeT = 99; else this.advanceSlide(); } return; }
-    if (id === 'back') { if (this.mode === 'title') this.exit(); else this.mode = this.mode === 'select' || this.mode === 'shop' ? 'title' : 'select'; return; }
+    if (id === 'back') { if (this.mode === 'title') this.leave(); else this.mode = this.mode === 'select' || this.mode === 'shop' ? 'title' : 'select'; return; }
     switch (this.mode) {
       case 'title':
         if (id === 'continue') this.mode = 'select';

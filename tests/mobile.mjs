@@ -43,7 +43,7 @@ for (const id of ['smash', 'forge', 'express', 'defense', 'sleigh']) {
   await page.goto(url); await page.waitForFunction(() => window.__fbReady); await sleep(800); await page.screenshot({ path: `${shots}/m-hub.png` });
   const box = await page.evaluate(() => { const c = document.getElementById('game').getBoundingClientRect(); return { x: c.x, y: c.y, w: c.width, h: c.height }; });
   const tapG = async (gx, gy) => page.touchscreen.tap(box.x + (gx / 1280) * box.w, box.y + (gy / 720) * box.h);
-  await tapG(215, 280); await sleep(1200); await page.screenshot({ path: `${shots}/m-2d-0.png` });
+  await tapG(375, 337); await sleep(1200); await page.screenshot({ path: `${shots}/m-2d-0.png` });
   for (let i = 0; i < 4; i++) { await tapG(640, 600); await sleep(500); }
   await page.screenshot({ path: `${shots}/m-2d-1.png` });
   console.log('hub+2d', errs.length ? errs : 'no errors'); if (errs.length) failed++; await ctx.close();

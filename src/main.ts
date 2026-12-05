@@ -26,6 +26,9 @@ const META: Record<string, { title: string; tag: string; color: string; levels: 
   sleigh: { title: 'Midnight Sleigh', tag: 'Roguelite sleigh flight', color: '#b07a1a', levels: 4 },
 };
 
+const webglOk = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
+const default3d = () => save.get<string>('mode:default', webglOk ? '3d' : '2d') === '3d' && webglOk;
+
 class Blank implements Scene { update() { /* idle while 3D runs */ } draw(g: CanvasRenderingContext2D) { g.fillStyle = '#0b1430'; g.fillRect(0, 0, W, H); } }
 
 class Hub implements Scene {
@@ -69,6 +72,7 @@ class Hub implements Scene {
       if (id === 'close') this.page = 'main';
       else if (id === 'rm') { s.reducedMotion = !s.reducedMotion; e.applySettings(); }
       else if (id === 'cb') { s.colorblind = !s.colorblind; e.applySettings(); }
+      else if (id === 'dm') { save.set('mode:default', default3d() ? '2d' : '3d'); }
       else if (id === 'gfx') { const L = GFX_ORDER; s.gfx = L[(L.indexOf(s.gfx) + 1) % L.length]; e.applySettings(); }
       else if (id === 'ql') { s.quality = s.quality === 'high' ? 'low' : 'high'; e.applySettings(); }
       else if (id === 'diff') { s.difficulty = s.difficulty === 'easy' ? 'normal' : s.difficulty === 'normal' ? 'hard' : 'easy'; e.applySettings(); }
@@ -104,9 +108,9 @@ class Hub implements Scene {
       const x = (W - total) / 2 + idx * (cw + gap), y = 170 + row * (ch + 24);
       const hov = e.input.mx > x && e.input.mx < x + cw && e.input.my > y && e.input.my < y + ch;
       g.save(); if (hov) { g.translate(0, -4); }
-      const b3 = { x: x + cw - 96, y: y + ch - 52, w: 82, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h;
-      this.ui.btns.push({ id: `g3:${id}`, ...b3, enabled: true });
-      this.ui.btns.push({ id: `g:${id}`, x, y, w: cw, h: ch, enabled: true });
+      const d3 = default3d(), b3 = { x: x + cw - 96, y: y + ch - 52, w: 82, h: 38 }, hov3 = e.input.mx > b3.x && e.input.mx < b3.x + b3.w && e.input.my > b3.y && e.input.my < b3.y + b3.h;
+      this.ui.btns.push({ id: d3 ? `g:${id}` : `g3:${id}`, ...b3, enabled: true });
+      this.ui.btns.push({ id: d3 ? `g3:${id}` : `g:${id}`, x, y, w: cw, h: ch, enabled: true });
       g.fillStyle = m.color; g.globalAlpha = 0.95; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.fill(); g.globalAlpha = 1;
       g.strokeStyle = hov ? pal.gold : 'rgba(255,255,255,.4)'; g.lineWidth = hov ? 4 : 2; g.beginPath(); g.roundRect(x, y, cw, ch, 16); g.stroke();
       const looks = [{ hat: 'top' as const, scarf: pal.bad }, { hat: 'santa' as const, scarf: pal.teal }, { hat: 'beanie' as const, scarf: pal.gold }, { hat: 'crown' as const, scarf: pal.pink }, { hat: 'wizard' as const, scarf: pal.ice }];
@@ -116,9 +120,9 @@ class Hub implements Scene {
       const p = loadProfile(id, m.levels);
       const done = p.stars.filter((s) => s > 0).length;
       text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
-      text(g, p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
+      text(g, d3 ? 'Play 3D ▶' : p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
       g.save(); g.fillStyle = hov3 ? '#ffd36b' : '#0b1430'; g.strokeStyle = pal.gold; g.lineWidth = 2; g.beginPath(); g.roundRect(b3.x, b3.y, b3.w, b3.h, 10); g.fill(); g.stroke(); g.restore();
-      text(g, '3D ◆', b3.x + b3.w / 2, b3.y + 26, 19, hov3 ? '#0b1430' : pal.gold, 'center', true);
+      text(g, d3 ? '2D' : '3D ◆', b3.x + b3.w / 2, b3.y + 26, 19, hov3 ? '#0b1430' : pal.gold, 'center', true);
       if (p.seconds === 0) { g.fillStyle = pal.gold; g.beginPath(); g.roundRect(x + cw - 64, y + 12, 52, 24, 12); g.fill(); text(g, 'NEW', x + cw - 38, y + 29, 14, pal.ink, 'center', true); }
       g.restore();
     });
@@ -128,7 +132,7 @@ class Hub implements Scene {
   }
   drawSettings(g: CanvasRenderingContext2D) {
     const e = this.e, s = e.settings;
-    panel(g, 140, 150, W - 280, 520, 0.92);
+    panel(g, 140, 150, W - 280, 550, 0.92);
     text(g, 'Settings', 180, 205, 36, '#fff', 'left', true);
     const slider = (id: 'master' | 'music' | 'sfx', label: string, y: number) => {
       text(g, label, 180, y + 8, 20, '#fff'); const x = 320, w = 260;
@@ -138,22 +142,23 @@ class Hub implements Scene {
     };
     slider('master', 'Master', 250); slider('music', 'Music', 295); slider('sfx', 'Effects', 340);
     const on = (b: boolean) => (b ? 'On' : 'Off');
-    this.ui.button(g, e, 'rm', 180, 380, 400, 46, `Reduced motion: ${on(s.reducedMotion)}`, { size: 18 });
-    this.ui.button(g, e, 'cb', 180, 436, 400, 46, `Colorblind-safe colors: ${on(s.colorblind)}`, { size: 18 });
-    this.ui.button(g, e, 'ql', 180, 492, 400, 46, `Quality: ${s.quality}`, { size: 18 });
-    this.ui.button(g, e, 'diff', 180, 548, 400, 46, `Difficulty: ${s.difficulty}`, { size: 18 });
+    this.ui.button(g, e, 'rm', 180, 372, 400, 38, `Reduced motion: ${on(s.reducedMotion)}`, { size: 18 });
+    this.ui.button(g, e, 'cb', 180, 414, 400, 38, `Colorblind-safe colors: ${on(s.colorblind)}`, { size: 18 });
+    this.ui.button(g, e, 'ql', 180, 456, 400, 38, `Quality: ${s.quality}`, { size: 18 });
+    this.ui.button(g, e, 'diff', 180, 498, 400, 38, `Difficulty: ${s.difficulty}`, { size: 18 });
     text(g, 'Key bindings (click to remap)', 640, 250, 22, pal.gold, 'left', true);
     ACTIONS.forEach((a, i) => {
       const y = 270 + i * 44;
       this.ui.button(g, e, `key:${a}`, 640, y, 460, 38, this.rebind === a ? `${a}: press a key…` : `${a}: ${e.input.bindings[a].map(keyName).join(' / ')}`, { size: 16 });
     });
     this.ui.button(g, e, 'resetkeys', 640, 630, 220, 34, 'Reset keys', { size: 16, color: '#3a3f7a' });
-    this.ui.button(g, e, 'gfx', 180, 650, 214, 34, `3D graphics: ${GFX_NAMES[s.gfx] ?? s.gfx}`, { size: 14 });
-    this.ui.button(g, e, 'shake', 180, 604, 190, 36, `Screen shake: ${on(s.shake)}`, { size: 14 });
-    this.ui.button(g, e, 'fps', 380, 604, 200, 36, `FPS counter: ${on(s.showFps)}`, { size: 14 });
+    this.ui.button(g, e, 'dm', 400, 584, 180, 34, `Default: ${default3d() ? '3D' : '2D'}`, { size: 14 });
+    this.ui.button(g, e, 'gfx', 180, 584, 214, 34, `3D graphics: ${GFX_NAMES[s.gfx] ?? s.gfx}`, { size: 14 });
+    this.ui.button(g, e, 'shake', 180, 542, 190, 34, `Screen shake: ${on(s.shake)}`, { size: 14 });
+    this.ui.button(g, e, 'fps', 380, 542, 200, 34, `FPS counter: ${on(s.showFps)}`, { size: 14 });
     this.ui.button(g, e, 'resetall', 880, 630, 240, 34, this.confirmReset > 0 ? 'Click again to ERASE' : 'Erase all progress', { size: 14, color: '#8a2a3a' });
-    this.ui.button(g, e, 'close', 410, 648, 170, 40, 'Done');
-    wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', 880, 640, 200, 18, 13, pal.ice);
+    this.ui.button(g, e, 'close', 180, 628, 400, 40, 'Done');
+    wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', 640, 688, 480, 18, 13, pal.ice);
     saveSettings(s);
   }
 }
