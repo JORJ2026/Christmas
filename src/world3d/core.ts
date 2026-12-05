@@ -118,7 +118,7 @@ export class World {
   raf = 0; last = 0; auroraMat!: THREE.ShaderMaterial; lights: THREE.Points | null = null; touch = false; testMode = false;
   mobile = false; basePR = 1; prScale = 1; hudAt = 0; slowT = 0; fastT = 0; tickers: ((dt: number) => void)[] = []; onExit: () => void; gl: GfxLevel; gfx: GfxCfg; composer: EffectComposer | null = null; restart: (() => void) | null = null; lowT = 0; warned = false;
   constructor(public e: Engine, public mode: Mode3D, onExit: () => void) {
-    this.touch = isCoarse; this.mobile = isMobile; this.onExit = onExit; this.gl = (GFX_LEVELS.includes(e.settings.gfx) ? e.settings.gfx : 'ultra'); this.gfx = GFX[this.gl];
+    this.touch = isCoarse; this.mobile = isMobile; this.onExit = onExit; this.gl = (GFX_LEVELS.includes(e.settings.gfx) ? e.settings.gfx : 'medium'); this.gfx = GFX[this.gl];
     this.root = document.createElement('div'); this.root.id = 'w3d';
     this.root.style.cssText = 'position:fixed;inset:0;z-index:10;background:#0b1430;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none';
     document.body.appendChild(this.root);
@@ -138,7 +138,7 @@ export class World {
     this.root.appendChild(menu);
     this.buildSky(); this.build(); this.bindInput();
     this.resize(); window.addEventListener('resize', this.resize); window.addEventListener('orientationchange', this.resize); window.visualViewport?.addEventListener('resize', this.resize);
-    mode.init(this); this.showOverlay(true);
+    mode.init(this); this.cozy(); this.showOverlay(true);
     this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
   // ---------- input ----------
@@ -236,9 +236,9 @@ export class World {
   groundAt(x: number, z: number, y: number) { let h = this.height(x, z); if (this.groundFn) { const g = this.groundFn(x, z, y); if (g !== null && g > h) h = g; } return h; }
   build() {
     const o = this.mode.opts, sc = this.scene;
-    sc.fog = new THREE.FogExp2(0x1a2a58, o.fog ?? 0.0075);
-    const hemi = new THREE.HemisphereLight(0x7d9bff, 0xbfd0f0, 1.0); sc.add(hemi);
-    this.sun = new THREE.DirectionalLight(0xbcd0ff, 1.9); this.sun.position.set(-40, 70, 30); this.sun.castShadow = this.renderer.shadowMap.enabled;
+    sc.fog = new THREE.FogExp2(0x2a2a54, o.fog ?? 0.0075);
+    const hemi = new THREE.HemisphereLight(0x9fb2e8, 0xf0c9a0, 1.0); sc.add(hemi);
+    this.sun = new THREE.DirectionalLight(0xffd9a8, 1.7); this.sun.position.set(-40, 70, 30); this.sun.castShadow = this.renderer.shadowMap.enabled;
     const sh = this.sun.shadow; sh.mapSize.set(this.gfx.shadow || 1024, this.gfx.shadow || 1024); sh.camera.left = -45; sh.camera.right = 45; sh.camera.top = 45; sh.camera.bottom = -45; sh.camera.near = 1; sh.camera.far = 220; sh.bias = -0.0006; sc.add(this.sun, this.sun.target);
     this.makePonds(); const sg = Math.min(900, Math.round(o.seg * this.gfx.seg)), geo = new THREE.PlaneGeometry(o.size, o.size, sg, sg); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position as THREE.BufferAttribute, col = new Float32Array(p.count * 3), c = new THREE.Color();
@@ -434,6 +434,23 @@ export class World {
     if (this.running && !this.warned) { if (dt > 0.045) this.lowT += dt; else this.lowT = Math.max(0, this.lowT - dt * 0.5); if (this.lowT > 6) { this.warned = true; this.toast('Running slowly? Open ☰ Menu and lower Graphics.', 4200); } }
     this.pressed.clear(); this.mouseClick[0] = this.mouseClick[1] = this.mouseClick[2] = false; this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
   };
+  /** Hand-made, storybook feel: matte felt-like materials, warm tones, soft vignette and grain. */
+  cozy() {
+    const seen = new Set<THREE.Material>();
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined; if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        if (seen.has(mat)) continue; seen.add(mat);
+        const sm = mat as THREE.MeshStandardMaterial;
+        if (sm.isMeshStandardMaterial) { sm.roughness = Math.max(sm.roughness, 0.78); sm.metalness = Math.min(sm.metalness, 0.12); sm.envMapIntensity = 0.4; sm.needsUpdate = true; if (sm.color && !sm.vertexColors && !(o as THREE.Mesh).userData.glow) sm.color.lerp(new THREE.Color(0xffe6c8), 0.07); }
+      }
+    });
+    if (!this.root.querySelector('.cozy')) {
+      const v = document.createElement('div'); v.className = 'cozy x'; v.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(40,16,10,.38) 100%),linear-gradient(rgba(255,170,90,.05),rgba(255,170,90,.05));mix-blend-mode:multiply';
+      const gr = document.createElement('div'); gr.className = 'cozy x'; gr.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:3;opacity:.07;mix-blend-mode:overlay;background-image:url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>\")";
+      this.root.appendChild(v); this.root.appendChild(gr);
+    }
+  }
   applyPR() { this.renderer.setPixelRatio(this.basePR * this.prScale); this.composer?.setPixelRatio(this.basePR * this.prScale); this.resize(); }
   disposed = false; dbg: Record<string, unknown> = {};
   dispose() {

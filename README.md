@@ -96,3 +96,7 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 - Elf Defense 3D: 10 waves (bosses on 5 and 10) with a pick-one perk every 3 waves.
 - Midnight Sleigh 3D: random events every ~30 s (gift rain, wraith ambush, elf rescue).
 - Frosty Forge: rushed, picky and mystery customers with bonus coins.
+
+## v2.3 — Cozy pass
+- 3D graphics now default to Medium (existing Ultra saves move to Medium once).
+- Warmer lamplight and dusk fog, matte felt-like materials (less shiny/CG), soft vignette and film grain in every 3D mode.
