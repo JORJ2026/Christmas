@@ -131,3 +131,6 @@ The advent calendar is the site root (`/`) and Frostbound is drawer 1 at `/frost
 
 ### v2.4.5
 - Calendar day 5: 'Tis the Season.
+
+### v2.4.6
+- Calendar day 6: Animation Studios (Clay Studio, Clay Studio Max, Clay Studio Max PC, Origami Studio).
