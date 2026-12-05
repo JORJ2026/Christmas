@@ -4,7 +4,8 @@ import { W, H, fmtTime } from './engine/util';
 import { pal, sky, drawSnowman, drawTree } from './engine/gfx';
 import { Ui, text, panel, stars, wrap } from './engine/ui';
 import { ACTIONS, keyName, Action } from './engine/input';
-import { saveSettings } from './engine/save';
+import { saveSettings, save } from './engine/save';
+declare const __APP_VERSION__: string;
 
 type Loader = () => Promise<{ default: GameDef }>;
 export const GAMES: { id: string; load: Loader }[] = [
@@ -24,7 +25,7 @@ const META: Record<string, { title: string; tag: string; color: string; levels: 
 
 class Hub implements Scene {
   ui = new Ui(); t = 0; page: 'main' | 'settings' | 'loading' = 'main'; msg = '';
-  rebind: Action | null = null;
+  rebind: Action | null = null; confirmReset = 0;
   constructor(public e: Engine) {}
   enter() { this.e.music('hub', 0.3); }
   async open(id: string) {
@@ -37,7 +38,7 @@ class Hub implements Scene {
     } catch (err) { this.page = 'main'; console.error(err); }
   }
   update(dt: number) {
-    this.t += dt;
+    this.t += dt; this.confirmReset = Math.max(0, this.confirmReset - dt);
     const e = this.e, s = e.settings;
     const id = this.ui.clicked(e);
     if (e.input.mdown && this.page === 'settings') {
@@ -57,6 +58,9 @@ class Hub implements Scene {
       else if (id === 'ql') { s.quality = s.quality === 'high' ? 'low' : 'high'; e.applySettings(); }
       else if (id === 'diff') { s.difficulty = s.difficulty === 'easy' ? 'normal' : s.difficulty === 'normal' ? 'hard' : 'easy'; e.applySettings(); }
       else if (id === 'resetkeys') { s.keys = {}; e.applySettings(); }
+      else if (id === 'shake') { s.shake = !s.shake; e.applySettings(); }
+      else if (id === 'fps') { s.showFps = !s.showFps; e.applySettings(); }
+      else if (id === 'resetall') { if (this.confirmReset > 0) { for (const g of GAMES) save.clear('game:' + g.id); save.clear('forge:gallery'); this.confirmReset = 0; e.say('All game progress erased'); } else this.confirmReset = 4; }
       else if (id.startsWith('key:')) {
         const a = id.slice(4) as Action; this.rebind = a;
         e.input.rebinding = (code) => { s.keys[a] = [code]; this.rebind = null; e.applySettings(); };
@@ -72,7 +76,9 @@ class Hub implements Scene {
     for (let i = 0; i < 8; i++) drawTree(g, 60 + i * 175, H - 60 + (i % 2) * 12, 1 + (i % 3) * 0.2, true, true, this.t);
     e.snow.draw(g, e.settings.quality === 'low' ? 40 : undefined);
     text(g, 'FROSTBOUND', W / 2, 92, 72, '#fff', 'center', true, true);
-    text(g, 'Five Christmas games starring a very determined snowman', W / 2, 130, 22, pal.ice, 'center');
+    let totalStars = 0; for (const gm of GAMES) totalStars += loadProfile(gm.id, META[gm.id].levels).stars.reduce((a, b) => a + b, 0);
+    text(g, `Five Christmas games starring a very determined snowman  ·  ★ ${totalStars} collected`, W / 2, 130, 22, pal.ice, 'center');
+    for (let i = 0; i < 7; i++) { const tw = 0.5 + 0.5 * Math.sin(this.t * 2 + i * 1.7); g.globalAlpha = tw; g.fillStyle = pal.gold; g.beginPath(); g.arc(W / 2 - 300 + i * 100 + Math.sin(i) * 20, 40 + Math.cos(i * 2) * 14, 2 + tw * 2, 0, 6.3); g.fill(); } g.globalAlpha = 1;
     if (this.page === 'settings') return this.drawSettings(g);
     const order = GAMES.map((x) => x.id);
     order.forEach((id, i) => {
@@ -92,10 +98,11 @@ class Hub implements Scene {
       const done = p.stars.filter((s) => s > 0).length;
       text(g, `${done}/${m.levels} levels · ${fmtTime(p.seconds)}`, x + 140, y + 130, 16, pal.gold, 'left');
       text(g, p.seconds > 0 ? 'Continue ▶' : 'Play ▶', x + 140, y + 170, 22, '#fff', 'left', true);
+      if (p.seconds === 0) { g.fillStyle = pal.gold; g.beginPath(); g.roundRect(x + cw - 64, y + 12, 52, 24, 12); g.fill(); text(g, 'NEW', x + cw - 38, y + 29, 14, pal.ink, 'center', true); }
       g.restore();
     });
     this.ui.button(g, e, 'settings', W - 190, 30, 160, 46, 'Settings', { color: '#3a3f7a', size: 20 });
-    text(g, 'Original art, music & code · no external assets', W / 2, H - 14, 14, 'rgba(255,255,255,.6)', 'center');
+    text(g, `Original art, music & code · no external assets · M mute · F fullscreen · v${typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}`, W / 2, H - 14, 14, 'rgba(255,255,255,.6)', 'center');
     if (this.page === 'loading') { panel(g, W / 2 - 150, H / 2 - 40, 300, 80); text(g, this.msg, W / 2, H / 2 + 8, 26, '#fff', 'center', true); }
   }
   drawSettings(g: CanvasRenderingContext2D) {
@@ -120,7 +127,10 @@ class Hub implements Scene {
       this.ui.button(g, e, `key:${a}`, 640, y, 460, 38, this.rebind === a ? `${a}: press a key…` : `${a}: ${e.input.bindings[a].map(keyName).join(' / ')}`, { size: 16 });
     });
     this.ui.button(g, e, 'resetkeys', 640, 630, 220, 34, 'Reset keys', { size: 16, color: '#3a3f7a' });
-    this.ui.button(g, e, 'close', 180, 610, 200, 48, 'Done');
+    this.ui.button(g, e, 'shake', 180, 604, 190, 36, `Screen shake: ${on(s.shake)}`, { size: 14 });
+    this.ui.button(g, e, 'fps', 380, 604, 200, 36, `FPS counter: ${on(s.showFps)}`, { size: 14 });
+    this.ui.button(g, e, 'resetall', 880, 630, 240, 34, this.confirmReset > 0 ? 'Click again to ERASE' : 'Erase all progress', { size: 14, color: '#8a2a3a' });
+    this.ui.button(g, e, 'close', 400, 648, 200, 44, 'Done');
     wrap(g, 'Mouse and touch work everywhere. Gamepad: stick/d-pad, A, B, X, Start.', 880, 640, 200, 18, 13, pal.ice);
     saveSettings(s);
   }

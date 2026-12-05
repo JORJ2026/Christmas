@@ -47,7 +47,7 @@ export class Ui {
   button(g: CanvasRenderingContext2D, e: Engine, id: string, x: number, y: number, w: number, h: number, label: string, o: { enabled?: boolean; color?: string; size?: number; sub?: string } = {}) {
     const en = o.enabled !== false;
     const hov = en && e.input.mx >= x && e.input.mx <= x + w && e.input.my >= y && e.input.my <= y + h;
-    this.btns.push({ id, x, y, w, h, enabled: en });
+    this.btns.push({ id, x, y, w, h, enabled: en }); if (hov) e.hoverNow = true;
     g.fillStyle = !en ? '#2a3350' : hov ? '#4a74e0' : o.color ?? '#2d4aa8';
     rrect(g, x, y, w, h, 12); g.fill();
     g.strokeStyle = hov ? pal.gold : 'rgba(168,216,255,.5)'; g.lineWidth = hov ? 3 : 2; rrect(g, x, y, w, h, 12); g.stroke();

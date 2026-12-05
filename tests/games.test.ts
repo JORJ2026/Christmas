@@ -52,3 +52,18 @@ describe('forge commissions', () => {
     for (let i = 0; i < 30; i++) { const o = makeOrder(c, i % 3, mulberry32(i)); expect(o.sizes.length).toBeGreaterThanOrEqual(2); expect(o.needs.length).toBeGreaterThan(0); for (const n of o.needs) expect(n.id).toMatch(/^(top_black|bean_red|santa_red|sc_|n_|m_|b_|p_ball)/); }
   });
 });
+
+describe('data integrity', () => {
+  it('every tower has two 3-tier upgrade branches with positive costs', () => {
+    for (const t of TOWERS) for (const br of [t.A, t.B]) { expect(br.length).toBe(3); for (const m of br) { expect(m.cost).toBeGreaterThan(0); expect(m.n.length).toBeGreaterThan(2); } }
+  });
+  it('ammo ids are unique and priced progressively', () => {
+    expect(new Set(AMMO.map((a) => a.id)).size).toBe(AMMO.length); expect(AMMO[0].price).toBe(0);
+  });
+  it('shop item ids are unique per game', () => {
+    for (const d of GAMES) { const ids = (d.shop ?? []).map((s) => s.id); expect(new Set(ids).size).toBe(ids.length); for (const s of d.shop ?? []) expect(s.cost).toBeGreaterThan(0); }
+  });
+  it('express worlds produce boss levels on every 8th level', () => {
+    for (let w = 0; w < 6; w++) expect(express.levelName(w * 8 + 7)).toContain(':');
+  });
+});

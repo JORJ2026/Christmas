@@ -12,8 +12,9 @@ export interface LevelRun {
   draw(g: CanvasRenderingContext2D): void;
   /** Called once when shell leaves the run (cleanup). */
   dispose?(): void;
+  pauseLines?(): string[];
 }
-export interface Profile { unlocked: number; stars: number[]; coins: number; owned: Record<string, number>; seconds: number; finished: boolean; deaths: number }
+export interface Profile { bests?: Record<string, number>; unlocked: number; stars: number[]; coins: number; owned: Record<string, number>; seconds: number; finished: boolean; deaths: number }
 export interface LevelCtx { engine: Engine; profile: Profile; level: number; diff: 0 | 1 | 2; seed: number }
 export interface GameDef {
   id: string; title: string; tagline: string; color: string; theme: string;
@@ -40,7 +41,7 @@ export class GameShell implements Scene {
   run: LevelRun | null = null;
   level = 0; slide = 0; t = 0; resultT = 0; scroll = 0; slides: string[] = []; afterSlides: Mode = 'select';
   lastCoins = 0; lastStars = 0; lastSummary: string[] = []; won = false;
-  runTime = 0;
+  runTime = 0; improved = false; lastMode: Mode = 'title'; typeT = 0; hoverLevel = -1; bestTimes: Record<string, number> = {};
   totalLevels: number;
   get pausable() { return this.mode === 'play' && this.run?.state === 'playing'; }
 
@@ -48,13 +49,14 @@ export class GameShell implements Scene {
     this.totalLevels = def.campaignLevels + (def.bonusLevels ?? 0);
     this.profile = loadProfile(def.id, this.totalLevels);
   }
-  enter() { this.e.music(this.def.theme, 0.25); this.e.onQuitGame = () => this.endRun(); }
+  enter() { this.e.music(this.def.theme, 0.25); this.e.onQuitGame = () => this.endRun(); this.e.onRestart = () => { if (this.mode === 'play') { this.run?.dispose?.(); this.startLevel(this.level); } }; }
+  pauseInfo() { return [`${this.def.title} · ${this.def.levelName(this.level)}`, `Time in level ${fmtTime(this.runTime)}`, ...(this.run?.pauseLines?.() ?? []), ...this.def.controls.slice(0, 2)]; }
   exitScene() { this.exit(); }
   persist() { save.set(`game:${this.def.id}`, this.profile); }
   diff(): 0 | 1 | 2 { return ({ easy: 0, normal: 1, hard: 2 } as const)[this.e.settings.difficulty]; }
 
   startLevel(i: number) {
-    this.level = i; this.runTime = 0;
+    this.level = i; this.runTime = 0; this.e.onRestart = () => { this.run?.dispose?.(); this.startLevel(this.level); };
     this.run = this.def.createLevel({ engine: this.e, profile: this.profile, level: i, diff: this.diff(), seed: 1000 + i * 77 + this.profile.deaths });
     this.mode = 'play'; this.e.fade = 1;
   }
@@ -62,8 +64,14 @@ export class GameShell implements Scene {
   toSlides(s: string[], after: Mode) { this.slides = s; this.slide = 0; this.afterSlides = after; this.mode = 'story'; this.t = 0; }
 
   update(dt: number) {
-    this.t += dt;
+    this.t += dt; this.typeT += dt;
     const e = this.e, d = this.def, p = this.profile;
+    if (this.mode !== this.lastMode) { if (this.mode !== 'play') e.fade = Math.max(e.fade, 0.55); this.lastMode = this.mode; this.typeT = 0; }
+    const key = (c: string) => e.input.keyBuf.has(c);
+    if (this.mode === 'intro' && (key('Enter') || key('Space'))) { this.startLevel(this.level); return; }
+    if (this.mode === 'result') { if (key('KeyR')) { this.startLevel(this.level); return; } if (this.won && (key('Enter') || key('KeyN'))) { this.ui.btns.length = 0; this.nextFromResult(); return; } }
+    if (this.mode === 'select' && key('Escape')) { this.mode = 'title'; return; }
+    if (this.mode === 'title' && key('Enter')) { this.mode = 'select'; return; }
     if (this.mode === 'play' && this.run) {
       this.run.update(dt); this.runTime += dt; p.seconds += dt;
       if (this.run.state !== 'playing') {
@@ -71,7 +79,8 @@ export class GameShell implements Scene {
         this.lastCoins = this.run.coins; this.lastStars = this.run.stars; this.lastSummary = this.run.summary;
         p.coins += this.lastCoins;
         if (this.won) {
-          p.stars[this.level] = Math.max(p.stars[this.level], this.lastStars);
+          this.improved = this.lastStars > p.stars[this.level]; p.stars[this.level] = Math.max(p.stars[this.level], this.lastStars);
+          const key = String(this.level); const bt = p.bests?.[key]; p.bests = p.bests ?? {}; if (bt === undefined || this.runTime < bt) { p.bests[key] = Math.round(this.runTime); }
           if (this.level < d.campaignLevels - 1 || this.level >= d.campaignLevels) p.unlocked = Math.max(p.unlocked, Math.min(this.totalLevels - 1, this.level + 1));
           else if (!p.finished) { p.finished = true; p.unlocked = Math.max(p.unlocked, Math.min(this.totalLevels - 1, this.level + 1)); }
           e.audio.sfx('win');
@@ -84,7 +93,7 @@ export class GameShell implements Scene {
     if (this.mode === 'result') this.resultT += dt;
     if (this.mode === 'credits') { this.scroll += dt * 50; if (this.scroll > 1100 || e.input.mclick) { this.mode = 'select'; } }
     const id = this.ui.clicked(e);
-    if (!id) { if (this.mode === 'story' && e.input.pressed('jump')) this.advanceSlide(); return; }
+    if (!id) { if (this.mode === 'story' && (e.input.pressed('jump') || key('Enter'))) { const full = (this.slides[this.slide] ?? '').length; if (this.typeT * 55 < full) this.typeT = 99; else this.advanceSlide(); } return; }
     if (id === 'back') { if (this.mode === 'title') this.exit(); else this.mode = this.mode === 'select' || this.mode === 'shop' ? 'title' : 'select'; return; }
     switch (this.mode) {
       case 'title':
@@ -92,7 +101,7 @@ export class GameShell implements Scene {
         else if (id === 'new') { save.clear(`game:${d.id}`); this.profile = loadProfile(d.id, this.totalLevels); this.toSlides(d.story, 'select'); }
         else if (id === 'play') { if (p.unlocked === 0 && p.seconds === 0) this.toSlides(d.story, 'select'); else this.mode = 'select'; }
         break;
-      case 'story': if (id === 'next') this.advanceSlide(); break;
+      case 'story': if (id === 'next') { const full = (this.slides[this.slide] ?? '').length; if (this.typeT * 55 < full) this.typeT = 99; else this.advanceSlide(); } break;
       case 'select':
         if (id === 'shop') this.mode = 'shop';
         else if (id === 'credits') { this.mode = 'credits'; this.scroll = 0; }
@@ -103,11 +112,7 @@ export class GameShell implements Scene {
         if (id === 'retry') this.startLevel(this.level);
         else if (id === 'menu') { this.mode = 'select'; e.music(d.theme, 0.25); }
         else if (id === 'shop') this.mode = 'shop';
-        else if (id === 'next') {
-          if (this.won && this.level === d.campaignLevels - 1) { this.toSlides(d.ending, 'credits'); this.scroll = 0; }
-          else if (this.level + 1 < this.totalLevels) { this.level++; this.mode = 'intro'; }
-          else this.mode = 'select';
-        }
+        else if (id === 'next') this.nextFromResult();
         break;
       case 'shop': {
         const it = d.shop?.find((s) => s.id === id);
@@ -118,6 +123,12 @@ export class GameShell implements Scene {
         break;
       }
     }
+  }
+  nextFromResult() {
+    const d = this.def;
+    if (this.won && this.level === d.campaignLevels - 1) { this.toSlides(d.ending, 'credits'); this.scroll = 0; }
+    else if (this.level + 1 < this.totalLevels) { this.level++; this.mode = 'intro'; }
+    else this.mode = 'select';
   }
   advanceSlide() {
     this.e.audio.sfx('click');
@@ -159,7 +170,7 @@ export class GameShell implements Scene {
       }
       case 'story': {
         panel(g, 160, 180, W - 320, 300);
-        wrap(g, this.slides[this.slide] ?? '', 210, 260, W - 420, 38, 28, '#fff');
+        wrap(g, (this.slides[this.slide] ?? '').slice(0, Math.floor(this.typeT * 55)), 210, 260, W - 420, 38, 28, '#fff');
         text(g, `${this.slide + 1} / ${this.slides.length}`, W - 200, 450, 16, pal.ice, 'right');
         ui.button(g, e, 'next', W / 2 - 100, 520, 200, 56, this.slide + 1 >= this.slides.length ? 'Begin' : 'Next');
         drawSnowman(g, 110, 470, 1.6, { hat: 'top', hatColor: pal.ink, scarf: pal.bad, mood: 'smile', eyeDir: 1 });
@@ -167,7 +178,7 @@ export class GameShell implements Scene {
       }
       case 'select': {
         text(g, d.title, 60, 80, 44, '#fff', 'left', true, true);
-        text(g, `Coins: ${p.coins}`, W - 60, 70, 26, pal.gold, 'right', true);
+        text(g, `Coins: ${p.coins} · ★ ${p.stars.reduce((a, b) => a + b, 0)}/${this.totalLevels * 3}`, W - 60, 70, 26, pal.gold, 'right', true);
         const cols = Math.min(8, Math.max(5, Math.ceil(Math.sqrt(this.totalLevels * 1.6))));
         const bw = Math.min(140, (W - 120 - (cols - 1) * 14) / cols), bh = 84;
         const rows = Math.ceil(this.totalLevels / cols);
@@ -176,10 +187,12 @@ export class GameShell implements Scene {
           const c = i % cols, r = Math.floor(i / cols);
           const x = 60 + c * (bw + 14), y = 120 + r * (bh2 + 12);
           const open = i <= p.unlocked;
-          ui.button(g, e, `lv${i}`, x, y, bw, bh2, `${i < d.campaignLevels ? i + 1 : '★'}`, { enabled: open, size: 24, color: i >= d.campaignLevels ? '#7a3a9a' : undefined });
+          if (e.input.mx > x && e.input.mx < x + bw && e.input.my > y && e.input.my < y + bh2) this.hoverLevel = i;
+          ui.button(g, e, `lv${i}`, x, y, bw, bh2, open ? `${i < d.campaignLevels ? i + 1 : '★'}` : '🔒', { enabled: open, size: 24, color: i >= d.campaignLevels ? '#7a3a9a' : undefined });
           if (open && bh2 >= 70) stars(g, x + bw / 2 - 22, y + bh2 - 14, p.stars[i], 3, 6);
           else if (open) stars(g, x + bw / 2 - 22, y + bh2 - 8, p.stars[i], 3, 4);
         }
+        if (this.hoverLevel >= 0 && e.input.mx > 0) { const i = this.hoverLevel, nm = d.levelName(i) + (p.bests?.[String(i)] ? ` · best ${fmtTime(p.bests[String(i)])}` : ''); g.font = '16px system-ui'; const tw = g.measureText(nm).width + 24; const tx = clamp(e.input.mx + 14, 8, W - tw - 8), ty = clamp(e.input.my + 20, 8, H - 40); g.fillStyle = 'rgba(8,16,44,.95)'; g.fillRect(tx, ty, tw, 30); text(g, nm, tx + 12, ty + 21, 16, '#fff'); this.hoverLevel = -1; }
         const by = 600;
         ui.button(g, e, 'back', 60, by, 180, 56, 'Back', { color: '#3a3f7a' });
         if (d.shop) ui.button(g, e, 'shop', 270, by, 180, 56, 'Shop', { sub: `${p.coins} coins` });
@@ -194,17 +207,19 @@ export class GameShell implements Scene {
         text(g, d.levelName(this.level), W / 2, 272, 44, '#fff', 'center', true);
         wrap(g, d.levelIntro(this.level), 260, 330, W - 520, 32, 22, '#e8f1ff');
         text(g, `Estimated ${Math.round(d.levelMinutes(this.level))} min`, W / 2, 500, 16, pal.ice, 'center');
-        ui.button(g, e, 'go', W / 2 - 110, 560, 220, 60, 'Start!');
+        ui.button(g, e, 'go', W / 2 - 110, 560, 220, 60, 'Start!', { sub: 'Enter / Space' });
         ui.button(g, e, 'back', 60, 600, 160, 50, 'Back', { color: '#3a3f7a' });
         break;
       }
       case 'result': {
         panel(g, 280, 130, W - 560, 460);
         const t = clamp(this.resultT * 2, 0, 1);
+        if (this.won && this.improved) text(g, 'New best stars!', W / 2, 232, 18, pal.gold, 'center', true);
         text(g, this.won ? 'Level complete!' : 'Try again!', W / 2, 200, 46, this.won ? pal.good : pal.bad, 'center', true);
         if (this.won) stars(g, W / 2 - 62, 250, Math.floor(this.lastStars * t + 0.001), 3, 22);
         this.lastSummary.forEach((s, i) => text(g, s, W / 2, 320 + i * 30, 20, '#e8f1ff', 'center'));
         text(g, `+${this.lastCoins} coins   (total ${p.coins})`, W / 2, 330 + this.lastSummary.length * 30, 22, pal.gold, 'center', true);
+        text(g, 'R: retry' + (this.won ? ' · Enter: next' : ''), W / 2, 570, 14, pal.ice, 'center');
         const bx = 320, by = 500;
         if (this.won) ui.button(g, e, 'next', bx, by, 180, 56, 'Next');
         ui.button(g, e, 'retry', bx + 200, by, 160, 56, 'Retry', { color: '#3a3f7a' });
@@ -235,6 +250,7 @@ export class GameShell implements Scene {
       }
       default: break;
     }
+    if (e.fade > 0) { g.fillStyle = `rgba(5,10,30,${e.fade})`; g.fillRect(0, 0, W, H); e.fade = Math.max(0, e.fade - 0.05); }
   }
 }
 void rrect; void drawSnowman; void center;

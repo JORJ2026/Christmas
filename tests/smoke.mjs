@@ -19,6 +19,10 @@ for (const id of games) {
   const level = Number(process.env.LEVEL ?? 0);
   await page.evaluate((lv) => { const s = window.__frostbound.shell; s.profile.unlocked = 99; s.startLevel(lv); }, level);
   const secs = Number(process.env.SECS ?? 8);
+  // also boot the last level of each game (boss / finale) briefly to catch generator errors
+  await page.evaluate(() => { const s = window.__frostbound.shell; s.startLevel(s.def.campaignLevels - 1); });
+  await page.waitForTimeout(800);
+  await page.evaluate((lv) => { const s = window.__frostbound.shell; s.startLevel(lv); }, level);
   const t0 = Date.now(); let n = 0;
   while (Date.now() - t0 < secs * 1000) {
     n++;

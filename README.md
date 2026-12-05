@@ -31,6 +31,9 @@ Deep links: `/#smash`, `/#forge`, `/#express`, `/#defense`, `/#sleigh`.
 - `docs/`: art bible, content budget, per-game design notes
 - `tests/`: unit tests (Vitest) and the Playwright smoke test
 
+## Improvements
+See `docs/IMPROVEMENTS.md` for the 100-item v1.1 pass.
+
 ## Honest status
 The playtime numbers in `docs/content-budget.md` are design estimates from level counts, not measured human playtests, and the games were tested with scripted bots and screenshots rather than long human sessions. Expect balance tuning to be needed.
 

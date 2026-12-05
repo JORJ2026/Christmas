@@ -36,7 +36,7 @@ const RUN_INTROS = [
 ];
 interface En { x: number; y: number; vx: number; vy: number; hp: number; max: number; r: number; kind: string; t: number; cd: number; slow: number; burn: number; flash: number; ox: number; ground: boolean; boss: boolean; phase: number; pat: number; pt: number; seed: number; dead: boolean; val: number }
 interface Sh { x: number; y: number; vx: number; vy: number; dmg: number; pierce: number; homing: number; hits: Set<En>; r: number; life: number; crit: boolean }
-interface Bu { x: number; y: number; vx: number; vy: number; r: number; col: string; life: number; grav?: number }
+interface Bu { gz?: boolean; x: number; y: number; vx: number; vy: number; r: number; col: string; life: number; grav?: number }
 interface Pick { x: number; y: number; vy: number; kind: 'coin' | 'heart' | 'star'; t: number }
 interface Chim { x: number; y: number; done: boolean; missed: boolean; w: number }
 interface Spawn { t: number; kind: string; x?: number; n?: number }
@@ -67,7 +67,8 @@ class Run implements LevelRun {
     this.chims = []; this.msg = `${BIOMES[b].name}`; this.msgT = 3; this.e.music('sleigh', 0.4 + b * 0.12);
   }
   pk(id: string) { return this.perks[id] ?? 0; }
-  applyPerk(id: string, quiet = false) { this.perks[id] = this.pk(id) + 1; if (id === 'hp') { this.maxHp++; this.hp = Math.min(this.maxHp, this.hp + 1); } if (id === 'shield') { this.shield = 1; } if (!quiet) this.e.audio.sfx('upgrade'); }
+  applyPerk(id: string, quiet = false) { this.perks[id] = this.pk(id) + 1; if (id === 'hp') { this.maxHp++; this.hp = Math.min(this.maxHp, this.hp + 1); } if (id === 'shield') { this.shield = 1; }
+    if (!this.syn1 && this.pk('frost') && this.pk('burn')) { this.syn1 = true; this.msg = 'Synergy: Steam! Slowed + burning foes take +50%'; this.msgT = 3.5; this.e.audio.sfx('win'); } if (!quiet) this.e.audio.sfx('upgrade'); }
   openChoice() {
     const opts = PERKS.filter((p) => this.pk(p.id) < p.max), n = this.c.profile.owned.perk4 ? 4 : 3, out: Perk[] = [];
     while (out.length < n && opts.length) out.push(opts.splice(ri(Math.random, 0, opts.length - 1), 1)[0]);
@@ -91,7 +92,8 @@ class Run implements LevelRun {
     this.px = clamp(this.px + this.vx * dt, 40, W - 40); this.py = clamp(this.py + this.vy * dt, 120, H - 50);
     this.trail.push({ x: this.px, y: this.py + 20, t: 0 }); for (const t of this.trail) t.t += dt; this.trail = this.trail.filter((t) => t.t < 0.5);
     // fire
-    const firing = inp.mdown || inp.down('fire') || inp.down('jump') && false;
+    if (inp.keyBuf.has('KeyT')) { this.autoFire = !this.autoFire; e.say(this.autoFire ? 'Auto-fire ON (T)' : 'Auto-fire OFF (T)'); }
+    const firing = inp.mdown || inp.down('fire') || this.autoFire;
     if (firing && this.fireCd <= 0) this.fire();
     if (inp.pressed('jump')) this.dropGift();
     if ((inp.rclick || inp.keyBuf.has('KeyE')) && this.ult >= 1) this.starBurst();
@@ -104,8 +106,9 @@ class Run implements LevelRun {
     e.audio.setIntensity(clamp(0.35 + this.biome * 0.12 + (this.boss ? 0.25 : 0), 0, 1));
     if (this.hp <= 0) this.finish(false);
   }
+  pauseLines() { const l = Object.entries(this.perks).filter(([, n]) => n > 0).map(([id, n]) => `${PERKS.find((x) => x.id === id)!.name}${n > 1 ? ` x${n}` : ''}`); return [l.length ? `Perks: ${l.slice(0, 5).join(', ')}${l.length > 5 ? '…' : ''}` : 'No perks yet', `Region ${Math.min(4, this.biome + 1)}/4 · hearts ${this.hp}/${this.maxHp}`]; }
   fire() {
-    const e = this.e, rate = 5.5 * this.rateBase * (1 + 0.2 * this.pk('rate')); this.fireCd = 1 / rate;
+    const e = this.e, rate = 5.5 * this.rateBase * (1 + 0.2 * this.pk('rate')); this.fireCd = 1 / rate; this.recoil = 1;
     let ax = e.input.mx - this.px, ay = e.input.my - (this.py - 20); if (ay > -20) { ax = 0; ay = -1; } const l = Math.hypot(ax, ay) || 1, ang = Math.atan2(ay, ax);
     const n = 1 + this.pk('multi'), spread = 0.18;
     for (let i = 0; i < n; i++) { const a = ang + (i - (n - 1) / 2) * spread; const crit = Math.random() < 0.05 + 0.15 * this.pk('crit'); this.shots.push({ x: this.px + Math.cos(a) * 20, y: this.py - 24, vx: Math.cos(a) * 760, vy: Math.sin(a) * 760, dmg: (1 * this.dmgBase * (1 + 0.3 * this.pk('dmg'))) * (crit ? 2 : 1), pierce: this.pk('pierce'), homing: this.pk('homing'), hits: new Set(), r: crit ? 9 : 7, life: 1.4, crit }); }
@@ -142,13 +145,14 @@ class Run implements LevelRun {
     if (!en.boss && Math.random() < 0.04) this.picks.push({ x: en.x, y: en.y, vy: 40, kind: 'heart', t: 0 });
     this.ult = Math.min(1, this.ult + (en.boss ? 0.3 : 0.012) * (1 + this.pk('bomb') * 0.5));
     if (this.pk('chain')) { let n2 = 0; for (const o of this.ens) if (!o.dead && o !== en && dist(o.x, o.y, en.x, en.y) < 150 && n2 < 2 + this.pk('chain')) { n2++; o.hp -= 2 * this.pk('chain') * this.dmgBase; o.flash = 0.1; e.fx.burst((o.x + en.x) / 2, (o.y + en.y) / 2, 4, { color: '#fff3a8', size: 3, speed: 60 }); if (o.hp <= 0) this.killEn(o); } }
-    if (en.boss) { this.bul = []; for (const o of this.ens) if (o !== en && !o.dead) { o.dead = true; e.fx.burst(o.x, o.y, 8, { color: '#f4f9ff', speed: 200, grav: 200 }); } if (this.biome >= 3) { this.endT = 3; e.audio.sfx('win'); } else { this.biome++; this.chooseNext = true; } }
+    this.streak++; this.streakT = 2.5; if (this.streak % 10 === 0) { this.bank += 5; e.fx.popup(this.px, this.py - 70, `Streak x${this.streak} +5`, pal.gold, 22); }
+    if (en.boss) { this.msg = 'Region cleared!'; this.msgT = 2.5; this.picks.push({ x: en.x, y: en.y, vy: 30, kind: 'heart', t: 0 }); this.bul = []; for (const o of this.ens) if (o !== en && !o.dead) { o.dead = true; e.fx.burst(o.x, o.y, 8, { color: '#f4f9ff', speed: 200, grav: 200 }); } if (this.biome >= 3) { this.endT = 3; e.audio.sfx('win'); } else { this.biome++; this.chooseNext = true; } }
   }
-  chooseNext = false;
+  chooseNext = false; syn1 = false; streak = 0; streakT = 0; autoFire = false; hurtFlash = 0; recoil = 0;
   hurt() {
     if (this.inv > 0 || this.state !== 'playing') return; const e = this.e;
     if (this.shield > 0) { this.shield = 0; this.shieldT = 0; this.inv = 1; e.audio.sfx('error'); e.fx.burst(this.px, this.py - 20, 14, { color: pal.pink, speed: 200 }); return; }
-    this.hp--; this.damageTaken++; this.inv = 1.6; e.shake(14); e.hitstop(0.06); e.audio.sfx('hurt'); e.fx.burst(this.px, this.py, 20, { color: '#f4f9ff', speed: 300, grav: 300 }); this.bul = this.bul.filter((b) => dist(b.x, b.y, this.px, this.py) > 90);
+    this.hp--; this.damageTaken++; this.inv = 1.6; this.hurtFlash = 0.35; e.shake(14); e.hitstop(0.06); e.audio.sfx('hurt'); e.fx.burst(this.px, this.py, 20, { color: '#f4f9ff', speed: 300, grav: 300 }); this.bul = this.bul.filter((b) => dist(b.x, b.y, this.px, this.py) > 90);
   }
   updateWorld(dt: number, ending: boolean) {
     const e = this.e;
@@ -189,7 +193,8 @@ class Run implements LevelRun {
     }
     this.shots = this.shots.filter((s) => s.life > 0);
     // bullets
-    for (const b of this.bul) { b.life -= dt; if (b.grav) b.vy += b.grav * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > H + 20 || b.y < -40 || b.x < -40 || b.x > W + 40) b.life = 0; if (!ending && dist(b.x, b.y, this.px, this.py - 6) < b.r + 8) { b.life = 0; this.hurt(); } }
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt); this.recoil = Math.max(0, this.recoil - dt * 8); this.streakT -= dt; if (this.streakT <= 0) this.streak = 0;
+    for (const b of this.bul) { if (!b.gz && !ending) { const dd = dist(b.x, b.y, this.px, this.py - 6); if (dd < b.r + 26 && dd > b.r + 9) { b.gz = true; this.ult = Math.min(1, this.ult + 0.004 * (1 + this.pk('bomb') * 0.5)); e.fx.burst(b.x, b.y, 2, { color: '#fff', size: 2, speed: 60, max: 0.3 }); } } b.life -= dt; if (b.grav) b.vy += b.grav * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > H + 20 || b.y < -40 || b.x < -40 || b.x > W + 40) b.life = 0; if (!ending && dist(b.x, b.y, this.px, this.py - 6) < b.r + 8) { b.life = 0; this.hurt(); } }
     this.bul = this.bul.filter((b) => b.life > 0);
     // chimneys scroll & gifts
     for (const ch of this.chims) { ch.y += (110 + this.biome * 12) * dt; if (ch.y > H + 40 && !ch.done) ch.missed = true; }
@@ -234,6 +239,7 @@ class Run implements LevelRun {
     sky(g, 'sl' + this.biome, B.sky[0], B.sky[1], t, true);
     this.drawGround(g, B, t);
     for (const c of this.chims) { g.fillStyle = '#6a2f26'; g.fillRect(c.x - 22, c.y - 26, 44, 46); g.fillStyle = '#fff'; g.fillRect(c.x - 26, c.y - 30, 52, 8); g.fillStyle = c.done ? pal.gold : '#222'; g.fillRect(c.x - 12, c.y - 22, 24, 22); if (!c.done) { g.strokeStyle = pal.gold; g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 6); g.lineWidth = 3; g.beginPath(); g.arc(c.x, c.y - 12, 34, 0, TAU); g.stroke(); g.globalAlpha = 1; } }
+    { const ch = this.chims.filter((c) => !c.done && c.y > 40 && c.y < this.py + 20).sort((a, b) => Math.abs(a.x - this.px) - Math.abs(b.x - this.px))[0]; if (ch && Math.abs(ch.x - this.px) < 340) { const near = Math.abs(ch.x - this.px) < 46; text(g, near ? '▼ SPACE!' : '▼', ch.x, ch.y - 52 + Math.sin(this.time * 8) * 4, near ? 20 : 16, near ? pal.gold : 'rgba(255,255,255,.6)', 'center', true, true); } }
     for (const p of this.picks) { if (p.kind === 'coin') { g.fillStyle = pal.gold; g.beginPath(); g.arc(p.x, p.y, 6, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); } else { g.fillStyle = pal.bad; g.fillText('♥', p.x - 6, p.y + 6); } }
     for (const en of this.ens) this.drawEn(g, en, t);
     for (const gi of this.gifts) drawGift(g, gi.x, gi.y, 1);
@@ -255,12 +261,15 @@ class Run implements LevelRun {
   drawPlayer(g: CanvasRenderingContext2D, t: number) {
     if (this.inv > 0 && Math.floor(this.inv * 14) % 2 && this.dashT <= 0) return;
     const x = this.px, y = this.py, col = this.golden ? pal.gold : pal.red;
-    g.save(); g.translate(x, y); g.rotate(clamp(this.vx * 0.0006, -0.25, 0.25));
+    if (this.pk('magnet')) { g.strokeStyle = 'rgba(255,211,107,.18)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 60 + this.pk('magnet') * 70, 0, TAU); g.stroke(); }
+    if (this.dashT > 0) { g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { const lx = x + rr(Math.random, -50, 50), ly = y + rr(Math.random, -40, 60); g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx - this.vx * 0.06, ly - this.vy * 0.06); g.stroke(); } g.strokeStyle = pal.good; g.beginPath(); g.arc(x, y, 46, 0, TAU); g.stroke(); }
+    g.save(); g.translate(x, y + Math.sin(this.time * 3) * 3 + this.recoil * 3); g.rotate(clamp(this.vx * 0.0006, -0.25, 0.25));
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, 50, 40, 8, 0, 0, TAU); g.fill();
     g.fillStyle = col; g.beginPath(); g.moveTo(-40, 16); g.quadraticCurveTo(-46, 36, -30, 38); g.lineTo(36, 38); g.quadraticCurveTo(54, 36, 50, 8); g.lineTo(30, 14); g.lineTo(-30, 10); g.closePath(); g.fill(); g.strokeStyle = '#7a1a28'; g.lineWidth = 3; g.stroke();
     g.strokeStyle = pal.gold; g.lineWidth = 4; g.beginPath(); g.moveTo(-36, 44); g.quadraticCurveTo(0, 48, 46, 42); g.stroke();
     drawSnowman(g, 0, 20, 0.62, { hat: 'santa', hatColor: pal.red, scarf: pal.good, mood: 'grin', eyeDir: 0, armAngle: 1.2 });
     g.restore();
+    if (this.pk('shield') && this.shield < 1) { g.strokeStyle = 'rgba(255,143,184,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y + 6, 50, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(this.shieldT / (13 - this.pk('shield') * 3), 0, 1)); g.stroke(); }
     if (this.shield > 0) { g.strokeStyle = pal.pink; g.lineWidth = 4; g.globalAlpha = 0.7; g.beginPath(); g.arc(x, y + 6, 50, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     const nb = this.pk('orbit') * 2; for (let i = 0; i < nb; i++) { const a = this.orbit + (i / nb) * TAU; g.fillStyle = [pal.red, pal.gold, pal.teal][i % 3]; g.beginPath(); g.arc(x + Math.cos(a) * 54, y - 10 + Math.sin(a) * 54, 9, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
     g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y + 6, 4, 0, TAU); g.fill(); g.strokeStyle = pal.red; g.lineWidth = 2; g.stroke();
@@ -295,7 +304,11 @@ class Run implements LevelRun {
     bar(g, 20, H - 26, 180, 12, this.ult, this.ult >= 1 ? pal.gold : '#7a6aff'); text(g, this.ult >= 1 ? 'STAR BURST READY (E / right-click)' : 'Star Burst', 208, H - 15, 13, '#fff');
     bar(g, 20, H - 46, 90, 8, 1 - this.dashCd / Math.max(1, 4 - this.pk('dash') * 1.1), pal.good); text(g, 'Dash', 116, H - 38, 12, '#fff');
     if (this.boss) { text(g, BIOMES[this.biome].boss, W / 2, H - 40, 20, '#fff', 'center', true, true); bar(g, W / 2 - 250, H - 30, 500, 14, this.boss.hp / this.boss.max, pal.bad); }
-    if (this.msgT > 0) { g.globalAlpha = Math.min(1, this.msgT); text(g, this.msg, W / 2, 200, 52, '#fff', 'center', true, true); g.globalAlpha = 1; }
+    if (this.bt > 149 && this.bt < 155 && !this.boss && !this.choosing) { g.globalAlpha = 0.5 + 0.5 * Math.sin(this.time * 12); text(g, 'WARNING: BOSS APPROACHING', W / 2, 300, 40, pal.bad, 'center', true, true); g.globalAlpha = 1; }
+    if (this.hurtFlash > 0) { g.fillStyle = `rgba(229,56,79,${this.hurtFlash * 0.7})`; g.fillRect(0, 0, W, H); }
+    if (this.streak >= 3) text(g, `Streak x${this.streak}`, W - 20, 76, 16, pal.pink, 'right', true);
+    if (this.autoFire) text(g, 'AUTO-FIRE (T)', W - 20, 96, 13, pal.ice, 'right');
+    if (this.msgT > 0) { g.globalAlpha = Math.min(1, this.msgT); text(g, this.msg, W / 2, 200, this.msg.length > 24 ? 34 : 52, '#fff', 'center', true, true); g.globalAlpha = 1; }
     if (this.hintT > 0 && this.hint) { panel(g, W / 2 - 440, H - 130, 880, 46, 0.85); text(g, this.hint, W / 2, H - 100, 16, '#fff', 'center'); }
     const owned = Object.entries(this.perks).filter(([, n]) => n > 0); owned.forEach(([id, n], i) => { const p = PERKS.find((x) => x.id === id)!; text(g, `${p.name} ×${n}`, 20, 90 + i * 17, 12, 'rgba(255,255,255,.7)'); });
   }
@@ -303,7 +316,7 @@ class Run implements LevelRun {
     g.fillStyle = 'rgba(5,10,30,.78)'; g.fillRect(0, 0, W, H); text(g, 'Choose a perk', W / 2, 160, 48, '#fff', 'center', true);
     text(g, 'Perks last for this run only. Combos: Frostbite + Cocoa Splash = steam bonus.', W / 2, 196, 18, pal.ice, 'center');
     const n = this.choosing!.length, w = 270, x0 = W / 2 - (n * (w + 16)) / 2;
-    this.choosing!.forEach((p, i) => { const x = x0 + i * (w + 16), hov = this.e.input.mx > x && this.e.input.mx < x + w && this.e.input.my > 220 && this.e.input.my < 520; g.fillStyle = hov ? '#3a5ac8' : '#22397a'; rrect(g, x, 220, w, 300, 16); g.fill(); g.strokeStyle = hov ? pal.gold : 'rgba(168,216,255,.5)'; g.lineWidth = hov ? 4 : 2; rrect(g, x, 220, w, 300, 16); g.stroke(); text(g, `${i + 1}`, x + 18, 252, 18, pal.gold, 'left', true); text(g, p.name, x + w / 2, 300, 24, '#fff', 'center', true); text(g, `[${p.tag}]`, x + w / 2, 330, 14, pal.ice, 'center'); const lines = p.desc.match(/.{1,26}(\s|$)/g) ?? [p.desc]; lines.forEach((l, k) => text(g, l.trim(), x + w / 2, 390 + k * 26, 18, '#e8f1ff', 'center')); text(g, `Owned ×${this.pk(p.id)} / ${p.max}`, x + w / 2, 490, 15, pal.gold, 'center'); });
+    this.choosing!.forEach((p, i) => { const x = x0 + i * (w + 16), hov = this.e.input.mx > x && this.e.input.mx < x + w && this.e.input.my > 220 && this.e.input.my < 520; g.fillStyle = hov ? '#3a5ac8' : '#22397a'; rrect(g, x, 220, w, 300, 16); g.fill(); g.strokeStyle = hov ? pal.gold : 'rgba(168,216,255,.5)'; g.lineWidth = hov ? 4 : 2; rrect(g, x, 220, w, 300, 16); g.stroke(); text(g, `${i + 1}`, x + 18, 252, 18, pal.gold, 'left', true); text(g, p.name, x + w / 2, 300, 24, '#fff', 'center', true); g.fillStyle = ({ core: '#a8d8ff', frost: '#8fd3ff', bell: '#ffd36b', sparkle: '#ff8fb8', cocoa: '#c4854a' } as Record<string, string>)[p.tag] ?? '#fff'; g.beginPath(); g.arc(x + w / 2 - 30, 325, 5, 0, TAU); g.fill(); text(g, `${p.tag}`, x + w / 2 - 20, 330, 14, pal.ice, 'left'); const lines = p.desc.match(/.{1,26}(\s|$)/g) ?? [p.desc]; lines.forEach((l, k) => text(g, l.trim(), x + w / 2, 390 + k * 26, 18, '#e8f1ff', 'center')); text(g, `Owned ×${this.pk(p.id)} / ${p.max}`, x + w / 2, 490, 15, pal.gold, 'center'); });
     if (this.rerolls > 0) { g.fillStyle = '#3a3f7a'; rrect(g, W / 2 - 100, 560, 200, 50, 12); g.fill(); text(g, `Reroll (${this.rerolls})`, W / 2, 593, 20, '#fff', 'center', true); }
   }
 }

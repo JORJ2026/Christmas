@@ -65,7 +65,7 @@ class Level implements LevelRun {
   state: 'playing' | 'won' | 'lost' = 'playing'; coins = 0; stars = 0; summary: string[] = [];
   e: Engine; c: LevelCtx; rng: () => number;
   px = W / 2; py = H / 2 + 60; pvx = 0; pvy = 0; hp: number; maxHp: number; snow = 100; hurtT = 0; throwCd = 0; charge = 0; face = 1; aimA = 0;
-  balls: Ball[] = []; enemies: Enemy[] = []; walls: Wall[] = []; obst: { x: number; y: number; r: number; kind: 'tree' | 'rock' }[] = []; ice: { x: number; y: number; r: number }[] = []; piles: { x: number; y: number; t: number }[] = [];
+  balls: Ball[] = []; enemies: Enemy[] = []; walls: Wall[] = []; obst: { x: number; y: number; r: number; kind: 'tree' | 'rock' }[] = []; ice: { x: number; y: number; r: number }[] = []; piles: { x: number; y: number; t: number; heart?: boolean }[] = []; foot: { x: number; y: number; t: number }[] = []; footT = 0; pileT = 0; waveDmg = 0; lastAmmo = 0; chargeSnd = 0;
   ammoSel = 0; unlocked: Ammo[]; wave = 0; waves: number; toSpawn: EType[] = []; spawnT = 0; boss: Enemy | null = null; bossCfg: typeof BOSSES[number] | undefined;
   time = 0; damageTaken = 0; kills = 0; thrown = 0; hits = 0; groundCanvas: HTMLCanvasElement; waveBanner = 0; hint = ''; moved = false; threw = false; built = false; ending = 0;
   par: number; combo = 0; comboT = 0; rings: { x: number; y: number; r: number; t: number; dur: number; color: string }[] = [];
@@ -109,7 +109,11 @@ class Level implements LevelRun {
     return cv;
   }
   nextWave() {
-    this.wave++;
+    if (this.wave > 0) {
+      if (this.hp < this.maxHp) { this.hp++; this.e.fx.popup(this.px, this.py - 90, '+1 heart', pal.bad, 22); }
+      if (this.waveDmg === 0) { this.coins += 15; this.e.fx.popup(this.px, this.py - 120, 'Perfect wave +15', pal.gold, 22); }
+    }
+    this.waveDmg = 0; this.wave++;
     const L = this.c.level, r = this.rng, list: EType[] = [];
     const base = 3 + this.wave * 2 + L;
     const pool: EType[] = ['grunt'];
@@ -136,7 +140,8 @@ class Level implements LevelRun {
   nearestEnemy() { let b: Enemy | null = null, bd = 1e9; for (const en of this.enemies) { const d = dist(en.x, en.y, this.px, this.py); if (d < bd) { bd = d; b = en; } } return b; }
 
   throwBall(ax: number, ay: number, power: number, a: Ammo) {
-    const base = Math.atan2(ay - this.py, ax - this.px);
+    let base = Math.atan2(ay - this.py, ax - this.px);
+    for (const en of this.enemies) { const da = Math.atan2(en.y - 20 - this.py, en.x - this.px) - base; if (Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) < 0.09 && dist(en.x, en.y, this.px, this.py) < 700) { base += Math.atan2(Math.sin(da), Math.cos(da)); break; } }
     const angles = a.split ? [-0.22, 0, 0.22] : [0];
     for (const off of angles) {
       const ang = base + off, sp = a.spd * (1 + power * 0.6);
@@ -152,7 +157,7 @@ class Level implements LevelRun {
   }
   hurt(n = 1) {
     if (this.hurtT > 0 || this.state !== 'playing') return;
-    this.hp -= n; this.damageTaken += n; this.hurtT = 1.0; this.combo = 0;
+    this.hp -= n; this.damageTaken += n; this.waveDmg += n; this.hurtT = 1.0; this.combo = 0;
     this.e.shake(10); this.e.hitstop(0.05); this.e.audio.sfx('hurt'); this.e.fx.burst(this.px, this.py - 30, 14, { color: '#f4f9ff', speed: 220, grav: 300 });
     if (this.hp <= 0) { this.state = 'lost'; this.summary = [`Defeated on wave ${this.wave}/${this.waves}`, `Snowmen smashed: ${this.kills}`]; this.coins = Math.floor(this.kills * 4); }
   }
@@ -178,6 +183,7 @@ class Level implements LevelRun {
     this.e.fx.burst(en.x, en.y - 24, 26, { color: '#f4f9ff', speed: 300, grav: 400, size: 6 }); this.e.fx.sparkle(en.x, en.y - 30, pal.gold, 8);
     this.e.audio.sfx('pop'); this.e.shake(en.type === 'boss' ? 18 : 5);
     if (Math.random() < 0.18) this.piles.push({ x: en.x, y: en.y, t: 0 });
+    if (Math.random() < 0.07) this.piles.push({ x: en.x + 14, y: en.y, t: 0, heart: true });
   }
   explode(x: number, y: number, rad: number, dmg: number, friendly: boolean, color = '#fff') {
     this.rings.push({ x, y, r: rad, t: 0, dur: 0.35, color });
@@ -213,7 +219,10 @@ class Level implements LevelRun {
     if (ax || ay) this.moved = true;
     [this.px, this.py] = this.collideCircleObst(this.px + this.pvx * dt, this.py + this.pvy * dt, 16);
     this.snow = clamp(this.snow + this.snowReg * dt, 0, 100);
-    for (const p of this.piles) if (dist(p.x, p.y, this.px, this.py) < 36) { this.snow = Math.min(100, this.snow + 35); p.t = -1; e.fx.sparkle(p.x, p.y, '#fff', 6); e.audio.sfx('coin', 0.7); }
+    this.footT -= dt; if (this.footT <= 0 && Math.hypot(this.pvx, this.pvy) > 60) { this.footT = 0.14; this.foot.push({ x: this.px, y: this.py + 10, t: 0 }); }
+    for (const f of this.foot) f.t += dt; this.foot = this.foot.filter((f) => f.t < 6);
+    this.pileT += dt; if (this.pileT > 18 && this.piles.length < 5) { this.pileT = 0; this.piles.push({ x: rr(this.rng, 60, W - 60), y: rr(this.rng, 120, H - 60), t: 0 }); }
+    for (const p of this.piles) if (dist(p.x, p.y, this.px, this.py) < 36) { if (p.heart) { this.hp = Math.min(this.maxHp, this.hp + 1); e.fx.popup(p.x, p.y - 20, '+1 heart', pal.bad, 20); } else this.snow = Math.min(100, this.snow + 35); p.t = -1; e.fx.sparkle(p.x, p.y, '#fff', 6); e.audio.sfx('coin', 0.7); }
     this.piles = this.piles.filter((p) => p.t >= 0).map((p) => { p.t += dt; return p; });
     for (let i = 0; i < 9; i++) if (inp.keyBuf.has(`Digit${i + 1}`) && i < this.unlocked.length) this.ammoSel = i;
     if (inp.wheel) this.ammoSel = (this.ammoSel + this.unlocked.length + inp.wheel) % this.unlocked.length;
@@ -221,8 +230,10 @@ class Level implements LevelRun {
     const tgt = this.nearestEnemy(); const kbFire = inp.pressed('fire');
     const aimX = inp.mx, aimY = inp.my; this.aimA = Math.atan2(aimY - (this.py - 20), aimX - this.px);
     if (Math.abs(Math.cos(this.aimA)) > 0.1) this.face = Math.cos(this.aimA) > 0 ? 1 : -1;
+    if (this.ammoSel !== this.lastAmmo) { this.lastAmmo = this.ammoSel; e.fx.popup(this.px, this.py - 80, this.ammo().name, this.ammo().color, 20); e.audio.sfx('click', 1.4); }
     const a = this.ammo();
-    if (inp.mdown) this.charge = Math.min(1, this.charge + dt / 0.7); 
+    if (inp.mdown) { this.charge = Math.min(1, this.charge + dt / 0.7); this.chargeSnd -= dt; if (this.chargeSnd <= 0 && this.charge < 1) { this.chargeSnd = 0.12; e.audio.tone(300 + this.charge * 500, 0.06, 'sine', 0.06); } }
+    if (inp.mrelease && this.charge >= 0.95) e.fx.popup(this.px, this.py - 70, 'Charged!', pal.gold, 22);
     if ((inp.mrelease || (kbFire && tgt)) && this.throwCd <= 0) {
       if (this.snow >= a.cost) {
         if (kbFire && !inp.mrelease && tgt) this.throwBall(tgt.x, tgt.y - 20, 0, a); else this.throwBall(aimX, aimY, this.charge, a);
@@ -370,7 +381,9 @@ class Level implements LevelRun {
   draw(g: CanvasRenderingContext2D) {
     const e = this.e, t = this.time;
     g.drawImage(this.groundCanvas, 0, 0);
-    for (const p of this.piles) { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(p.x, p.y, 18, 10, 0, 0, TAU); g.fill(); g.fillStyle = pal.ice; g.beginPath(); g.arc(p.x - 4, p.y - 6, 7, 0, TAU); g.arc(p.x + 6, p.y - 4, 6, 0, TAU); g.fill(); g.strokeStyle = pal.gold; g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5); g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, 24, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+    for (const f of this.foot) { g.fillStyle = `rgba(120,150,200,${0.35 * (1 - f.t / 6)})`; g.beginPath(); g.ellipse(f.x, f.y, 6, 3, 0, 0, TAU); g.fill(); }
+    for (const ic of this.ice) { g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { const a = t * 0.6 + k * 2.1 + ic.x; g.beginPath(); g.moveTo(ic.x + Math.cos(a) * ic.r * 0.5, ic.y + Math.sin(a) * ic.r * 0.4); g.lineTo(ic.x + Math.cos(a) * ic.r * 0.5 + 18, ic.y + Math.sin(a) * ic.r * 0.4 - 6); g.stroke(); } }
+    for (const p of this.piles) { if (p.heart) { g.fillStyle = pal.bad; g.beginPath(); g.arc(p.x - 5, p.y - 4, 7, 0, TAU); g.arc(p.x + 5, p.y - 4, 7, 0, TAU); g.fill(); g.beginPath(); g.moveTo(p.x - 12, p.y - 1); g.lineTo(p.x, p.y + 12); g.lineTo(p.x + 12, p.y - 1); g.fill(); continue; } g.fillStyle = '#fff'; g.beginPath(); g.ellipse(p.x, p.y, 18, 10, 0, 0, TAU); g.fill(); g.fillStyle = pal.ice; g.beginPath(); g.arc(p.x - 4, p.y - 6, 7, 0, TAU); g.arc(p.x + 6, p.y - 4, 6, 0, TAU); g.fill(); g.strokeStyle = pal.gold; g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5); g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, 24, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     // telegraphs
     for (const b of this.balls) if (b.lob) { const l = b.lob, k = l.t / l.dur; g.strokeStyle = pal.bad; g.fillStyle = 'rgba(229,56,79,.18)'; g.lineWidth = 3; g.setLineDash([8, 6]); g.beginPath(); g.arc(l.tx, l.ty, l.rad, 0, TAU); g.fill(); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(l.tx, l.ty, l.rad * k, 0, TAU); g.stroke(); }
     for (const en of this.enemies) if (en.state === 'wind') { g.strokeStyle = pal.bad; g.lineWidth = 4; g.beginPath(); g.moveTo(en.x, en.y); g.lineTo(this.px, this.py); g.globalAlpha = 0.4; g.stroke(); g.globalAlpha = 1; }
@@ -414,6 +427,7 @@ class Level implements LevelRun {
     const look: SnowmanLook = isBoss ? { hat: this.bossCfg!.hat, hatColor: pal.red, scarf: pal.gold, mood: 'grump', eyeDir: en.face, nose: 'carrot' } : { hat: d!.hat, hatColor: '#3a2a4a', scarf: d!.scarf, mood: 'grump', eyeDir: en.face, tilt: en.state === 'wind' ? Math.sin(this.time * 40) * 0.1 : en.state === 'dash' ? 0.25 * en.face : 0 };
     drawSnowman(g, en.x, en.y + 6, en.scale * (en.state === 'stun' ? 0.95 : 1), look);
     g.restore();
+    if (isBoss && en.cd < 0.6 && en.cd > 0) { g.strokeStyle = pal.bad; g.lineWidth = 4; g.globalAlpha = 0.6; g.beginPath(); g.arc(en.x, en.y - 30, 60 + (0.6 - en.cd) * 80, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     if (en.type === 'shield') { g.strokeStyle = pal.ice; g.lineWidth = 6; g.beginPath(); g.arc(en.x, en.y - 30, 34, en.face > 0 ? -1 : Math.PI - 1, en.face > 0 ? 1 : Math.PI + 1); g.stroke(); }
     // enemy marker: diamond + hp (not color-only)
     const hy = en.y - 70 * en.scale - 8;
@@ -426,6 +440,8 @@ class Level implements LevelRun {
     hearts(g, 22, 12, this.hp, this.maxHp);
     text(g, 'SNOW', 22, 54, 12, pal.ice, 'left', true); bar(g, 64, 46, 180, 9, this.snow / 100, pal.ice);
     this.unlocked.forEach((u, i) => { const x = 300 + i * 38; g.fillStyle = i === this.ammoSel ? pal.gold : 'rgba(255,255,255,.18)'; g.beginPath(); g.roundRect(x, 8, 34, 34, 8); g.fill(); g.fillStyle = u.color; g.beginPath(); g.arc(x + 17, 25, 9, 0, TAU); g.fill(); if (i < 9) text(g, String(i + 1), x + 17, 55, 11, '#fff', 'center'); });
+    text(g, `${this.ammo().name} · ${this.ammo().cost}`, 300 + this.unlocked.length * 38 + 8, 30, 14, pal.ice);
+    if (this.hp <= Math.max(1, Math.floor(this.maxHp * 0.3))) { const gr = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.9); gr.addColorStop(0, 'rgba(229,56,79,0)'); gr.addColorStop(1, `rgba(229,56,79,${0.25 + 0.2 * Math.sin(this.time * 6)})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
     text(g, `Wave ${Math.min(this.wave, this.waves)}/${this.waves}`, W - 20, 28, 24, '#fff', 'right', true);
     text(g, `Smashed ${this.kills}${this.combo > 2 ? `  ×${this.combo}` : ''}`, W - 20, 52, 16, pal.gold, 'right');
     text(g, `${Math.floor(this.time / 60)}:${String(Math.floor(this.time % 60)).padStart(2, '0')}`, W - 190, 28, 20, pal.ice, 'right');

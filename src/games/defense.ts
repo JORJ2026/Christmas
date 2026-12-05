@@ -40,7 +40,7 @@ const MAPS: { name: string; pts: [number, number][]; blurb: string; tint: string
 ];
 const NAMES = MAPS.map((m) => m.name).concat(['Endless Blizzard']);
 interface En { id: number; t: ET; d: number; x: number; y: number; hp: number; max: number; slow: number; slowAmt: number; stun: number; burn: number; r: number; fx: number; fy: number; fl: number; dead: boolean; armor: number; flash: number; split: boolean }
-interface Tw { def: TDef; cx: number; cy: number; x: number; y: number; lvl: number; br: 'A' | 'B' | null; cd: number; spent: number; guards: number; gcd: number; buff: number; ang: number; pulse: number }
+interface Tw { mode: number; def: TDef; cx: number; cy: number; x: number; y: number; lvl: number; br: 'A' | 'B' | null; cd: number; spent: number; guards: number; gcd: number; buff: number; ang: number; pulse: number }
 interface Pj { x: number; y: number; tgt: En | null; tx: number; ty: number; sp: number; dmg: number; splash: number; burn: boolean; pierce: boolean; col: string; r: number; arc: boolean; life: number; sx: number; sy: number; t: number; dur: number }
 interface Gd { d: number; hp: number; max: number; cd: number; tw: Tw }
 
@@ -51,13 +51,13 @@ class Run implements LevelRun {
   pts: { x: number; y: number }[] = []; cum: number[] = []; total = 0; pathCells = new Set<string>(); decor: { cx: number; cy: number; k: number }[] = [];
   ens: En[] = []; tws: Tw[] = []; pjs: Pj[] = []; gds: Gd[] = []; fxl: { x1: number; y1: number; x2: number; y2: number; t: number; col: string }[] = []; rings: { x: number; y: number; r: number; t: number; col: string }[] = [];
   gold: number; lives: number; maxLives: number; wave = 0; waves: number; phase: 'prep' | 'spawn' | 'clear' = 'prep'; timer = 12; queue: { t: number; type: ET; hpm: number }[] = []; qt = 0; time = 0; speed = 1; kills = 0; leaked = 0;
-  place: TKey | null = null; sel: Tw | null = null; hero = { x: 0, y: 0, tx: 0, ty: 0, cd: 0, cds: [0, 0, 0] }; hint = ''; hintT = 0; g0: number; sellMul: number; heroMul: number; msg = ''; msgT = 0; bossAlive = false;
+  place: TKey | null = null; sel: Tw | null = null; hero = { x: 0, y: 0, tx: 0, ty: 0, cd: 0, cds: [0, 0, 0] }; hint = ''; hintT = 0; g0: number; sellMul: number; heroMul: number; msg = ''; msgT = 0; bossAlive = false; pending: { t: number; type: ET; hpm: number }[] | null = null; qTotal = 1; flash = 0; auto = false; heroBase = 1; seen = new Set<ET>(); hoverEn: En | null = null;
   constructor(c: LevelCtx) {
     this.c = c; this.e = c.engine; this.endless = c.level >= 5; this.map = MAPS[this.endless ? 4 : c.level]; this.rng = mulberry32(c.seed);
     this.g0 = this.endless ? 30 : c.level * 6; this.waves = this.endless ? 999 : 6;
     const o = c.profile.owned; this.gold = Math.round((260 + c.level * 40) * (1 + (o.gold ?? 0) * 0.15)) * (c.diff === 0 ? 1.3 : c.diff === 2 ? 0.85 : 1); this.gold = Math.round(this.gold);
     this.maxLives = Math.round((20 + (o.lives ?? 0) * 3) * (c.diff === 0 ? 1.5 : c.diff === 2 ? 0.6 : 1)); this.lives = this.maxLives;
-    this.sellMul = 0.6 + (o.sell ?? 0) * 0.1; this.heroMul = 1 + (o.hero ?? 0) * 0.25;
+    this.sellMul = 0.6 + (o.sell ?? 0) * 0.1; this.heroMul = 1 + (o.hero ?? 0) * 0.25; this.heroBase = this.heroMul;
     this.buildPath(); this.hero.x = this.hero.tx = this.pts[0].x + 5 * CS; this.hero.y = this.hero.ty = this.pts[0].y + CS;
     const r = this.rng; for (let i = 0; i < 26; i++) { const cx = ri(r, 0, COLS - 1), cy = ri(r, 0, ROWS - 1); if (!this.pathCells.has(`${cx},${cy}`) && !this.decor.some((d) => d.cx === cx && d.cy === cy)) this.decor.push({ cx, cy, k: r() < 0.7 ? 0 : 1 }); }
     this.hint = c.level === 0 ? 'Pick a tower in the bar below (or press 1-8), then click an empty tile to build it. Press Space to call the next wave early.' : this.map.blurb; this.hintT = 14;
@@ -87,9 +87,11 @@ class Run implements LevelRun {
     if (isBoss) q.push({ t: t + 3, type: 'boss', hpm: hpm * (1 + (this.endless ? w * 0.06 : 0)) });
     return q;
   }
-  startWave() {
+  ensurePending() { if (!this.pending) this.pending = this.makeWave(this.wave + 1); return this.pending; }
+  startWave(user = false) {
     if (this.phase !== 'prep') return;
-    this.wave++; this.queue = this.makeWave(this.wave); this.qt = 0; this.phase = 'spawn'; this.e.audio.sfx('jingle'); this.msg = `Wave ${this.wave}${this.endless ? '' : `/${this.waves}`}`; this.msgT = 2;
+    if (user && this.timer > 2) { const b = Math.floor(this.timer) * 2; this.gold += b; this.e.fx.popup(W / 2, 170, `Early call +${b}`, pal.gold, 24); }
+    const nq = this.ensurePending(); this.pending = null; this.wave++; this.queue = nq; this.qTotal = nq.length; this.qt = 0; this.phase = 'spawn'; this.e.audio.sfx('jingle'); this.msg = `Wave ${this.wave}${this.endless ? '' : `/${this.waves}`}`; this.msgT = 2;
     if (this.queue.some((q) => q.type === 'boss')) { this.msg = `Wave ${this.wave}: Mega Gremlin incoming!`; this.msgT = 3; }
     this.e.music('defense', 0.4 + Math.min(0.5, this.wave * 0.06));
   }
@@ -98,6 +100,7 @@ class Run implements LevelRun {
     const en: En = { id: uid++, t: type, d: at?.d ?? 0, x: 0, y: 0, hp, max: hp, slow: 0, slowAmt: 0, stun: 0, burn: 0, r: df.r, fx: this.pts[0].x - 40, fy: this.pts[0].y, fl: 0, dead: false, armor: df.armor, flash: 0, split: type === 'splitter' };
     const p = this.posAt(en.d); en.x = p.x; en.y = p.y; if (!at) { en.x = this.pts[0].x - 30; }
     this.ens.push(en);
+    if (!this.seen.has(type) && type !== 'imp') { this.seen.add(type); const info: Record<string, string> = { runner: 'Fast and fragile', tank: 'Armored: weak hits barely scratch it', healer: 'Heals nearby gremlins: kill it first', splitter: 'Splits into imps when killed', flyer: 'Flies straight over the road', boss: 'Stop it before it reaches the workshop!' }; this.msg = `New: ${EDEF[type].name}. ${info[type]}`; this.msgT = 3.5; }
   }
   killEn(en: En) {
     if (en.dead) return; en.dead = true; this.kills++; const g = Math.round(EDEF[en.t].gold * (1 + this.g0 * 0.02)); this.gold += g;
@@ -117,14 +120,19 @@ class Run implements LevelRun {
     const e = this.e, inp = e.input; const id = this.ui.clicked(e);
     this.msgT -= dt0; this.hintT -= dt0;
     for (let i = 0; i < 8; i++) if (inp.keyBuf.has(`Digit${i + 1}`)) { const t = TOWERS[i]; if (this.unlockedT(t)) { this.place = t.id; this.sel = null; } }
-    if (inp.pressed('jump')) this.startWave();
+    if (inp.pressed('jump')) this.startWave(true);
+    if (inp.keyBuf.has('KeyT')) { this.auto = !this.auto; this.msg = `Auto-wave ${this.auto ? 'ON' : 'OFF'}`; this.msgT = 1.2; }
+    if (inp.keyBuf.has('KeyU') && this.sel) { this.onButton(this.sel.br === 'B' ? 'upB' : 'upA'); if (this.sel && !this.sel.br) this.onButton('upB'); }
+    if (inp.keyBuf.has('KeyX') && this.sel) this.onButton('sell');
     if (inp.pressed('alt')) this.speed = this.speed === 1 ? 2 : 1;
     if (inp.keyBuf.has('KeyQ')) this.ability(0); if (inp.keyBuf.has('KeyE')) this.ability(2); if (inp.keyBuf.has('KeyR')) this.ability(1);
     if (id) this.onButton(id);
     else if (inp.mclick) this.mapClick(inp.mx, inp.my);
     if (inp.rclick) { if (this.place) this.place = null; else { this.hero.tx = clamp(inp.mx, 20, W - 20); this.hero.ty = clamp(inp.my, OY + 20, OY + ROWS * CS - 20); } }
     if (this.state !== 'playing') return;
-    const dt = dt0 * this.speed; this.time += dt;
+    const dt = dt0 * this.speed; this.time += dt; this.flash = Math.max(0, this.flash - dt); this.heroMul = this.heroBase * (1 + this.kills * 0.004);
+    if (this.phase === 'prep') this.ensurePending();
+    this.hoverEn = this.ens.find((x) => !x.dead && dist(x.x, x.y, inp.mx, inp.my) < 26) ?? null;
     this.stepWorld(dt);
     // wave flow
     if (this.phase === 'prep') { this.timer -= dt; if (this.timer <= 0) this.startWave(); }
@@ -132,7 +140,7 @@ class Run implements LevelRun {
     else if (this.phase === 'clear' && this.ens.length === 0) {
       const bonus = 40 + 6 * (this.g0 + this.wave); this.gold += bonus; e.fx.popup(W / 2, 140, `Wave cleared! +${bonus}`, pal.gold, 28); e.audio.sfx('win');
       if (!this.endless && this.wave >= this.waves) { this.finish(true); return; }
-      this.phase = 'prep'; this.timer = 14; e.music('defense', 0.3);
+      this.phase = 'prep'; this.timer = this.auto ? 2 : 14; this.ensurePending(); e.music('defense', 0.3);
     }
     if (this.lives <= 0) this.finish(false);
     this.bossAlive = this.ens.some((x) => x.t === 'boss');
@@ -141,10 +149,10 @@ class Run implements LevelRun {
   onButton(id: string) {
     const e = this.e;
     if (id.startsWith('t:')) { const t = TOWERS.find((x) => x.id === id.slice(2))!; this.place = this.place === t.id ? null : t.id; this.sel = null; }
-    else if (id === 'next') this.startWave(); else if (id === 'speed') this.speed = this.speed === 1 ? 2 : 1;
+    else if (id === 'next') this.startWave(true); else if (id === 'mode' && this.sel) { this.sel.mode = (this.sel.mode + 1) % 4; this.e.audio.sfx('click'); } else if (id === 'speed') this.speed = this.speed === 1 ? 2 : 1;
     else if (id.startsWith('ab:')) this.ability(+id.slice(3));
-    else if (this.sel && (id === 'upA' || id === 'upB')) { const tw = this.sel, br = tw.br ?? (id === 'upA' ? 'A' : 'B'), m = tw.def[br][tw.lvl]; if (m && this.gold >= m.cost && (tw.br === null || tw.br === br)) { this.gold -= m.cost; tw.spent += m.cost; tw.br = br; tw.lvl++; e.audio.sfx('upgrade'); e.fx.sparkle(tw.x, tw.y - 20, pal.gold, 12); } else e.audio.sfx('error'); }
-    else if (this.sel && id === 'sell') { const tw = this.sel; this.gold += Math.round(tw.spent * this.sellMul); this.tws = this.tws.filter((x) => x !== tw); this.gds = this.gds.filter((g) => g.tw !== tw); this.sel = null; e.audio.sfx('coin'); }
+    else if (this.sel && (id === 'upA' || id === 'upB')) { const tw = this.sel, br = tw.br ?? (id === 'upA' ? 'A' : 'B'), m = tw.def[br][tw.lvl]; if (m && this.gold >= m.cost && (tw.br === null || tw.br === br)) { this.gold -= m.cost; tw.spent += m.cost; tw.br = br; tw.lvl++; e.audio.sfx('upgrade'); e.fx.sparkle(tw.x, tw.y - 20, pal.gold, 12); this.rings.push({ x: tw.x, y: tw.y, r: 70, t: 0, col: pal.gold }); } else e.audio.sfx('error'); }
+    else if (this.sel && id === 'sell') { const tw = this.sel; this.gold += Math.round(tw.spent * this.sellMul); e.fx.popup(tw.x, tw.y - 30, `Sold +${Math.round(tw.spent * this.sellMul)}`, pal.gold, 18); this.tws = this.tws.filter((x) => x !== tw); this.gds = this.gds.filter((g) => g.tw !== tw); this.sel = null; e.audio.sfx('coin'); }
   }
   mapClick(x: number, y: number) {
     const e = this.e; if (y < OY || y > OY + ROWS * CS) { return; }
@@ -153,7 +161,7 @@ class Run implements LevelRun {
       const def = TOWERS.find((t) => t.id === this.place)!;
       if (this.pathCells.has(`${cx},${cy}`) || this.tws.some((t) => t.cx === cx && t.cy === cy) || this.decor.some((d) => d.cx === cx && d.cy === cy && d.k === 1)) { e.audio.sfx('error'); this.msg = 'Can\'t build there'; this.msgT = 1; return; }
       if (this.gold < def.cost) { e.audio.sfx('error'); this.msg = 'Not enough gold'; this.msgT = 1; return; }
-      this.gold -= def.cost; const tw: Tw = { def, cx, cy, x: cx * CS + CS / 2, y: OY + cy * CS + CS / 2, lvl: 0, br: null, cd: 0.4, spent: def.cost, guards: 0, gcd: 1, buff: 0, ang: 0, pulse: 0 };
+      this.gold -= def.cost; const tw: Tw = { def, cx, cy, x: cx * CS + CS / 2, y: OY + cy * CS + CS / 2, lvl: 0, br: null, mode: 0, cd: 0.4, spent: def.cost, guards: 0, gcd: 1, buff: 0, ang: 0, pulse: 0 };
       this.tws.push(tw); this.sel = tw; this.place = null; e.audio.sfx('build'); e.fx.snowPuff(tw.x, tw.y, 14, 6); return;
     }
     this.sel = this.tws.find((t) => t.cx === cx && t.cy === cy) ?? null; if (this.sel) e.audio.sfx('click');
@@ -204,7 +212,7 @@ class Run implements LevelRun {
     for (const f of this.fxl) f.t -= dt; this.fxl = this.fxl.filter((f) => f.t > 0);
     for (const r of this.rings) r.t += dt; this.rings = this.rings.filter((r) => r.t < 0.5);
   }
-  leak(en: En) { en.dead = true; const n = en.t === 'boss' ? 8 : en.t === 'tank' ? 2 : 1; this.lives -= n; this.leaked += n; this.e.audio.sfx('hurt'); this.e.shake(8); this.e.fx.popup(this.pts[this.pts.length - 1].x - 40, this.pts[this.pts.length - 1].y - 30, `-${n}`, pal.bad, 26); }
+  leak(en: En) { this.flash = 0.45; en.dead = true; const n = en.t === 'boss' ? 8 : en.t === 'tank' ? 2 : 1; this.lives -= n; this.leaked += n; this.e.audio.sfx('hurt'); this.e.shake(8); this.e.fx.popup(this.pts[this.pts.length - 1].x - 40, this.pts[this.pts.length - 1].y - 30, `-${n}`, pal.bad, 26); }
   boom(p: Pj) { this.rings.push({ x: p.x, y: p.y, r: p.splash, t: 0, col: p.col }); this.e.audio.sfx('boom'); this.e.fx.burst(p.x, p.y, 16, { color: p.col, speed: 220, grav: 300 }); for (const en of this.ens) if (!en.dead && dist(en.x, en.y, p.x, p.y) < p.splash) { this.dmg(en, p.dmg); if (p.burn) en.burn = 3; } }
   towerStep(t: Tw, dt: number) {
     const e = this.e, s = this.stat(t), id = t.def.id; t.cd -= dt;
@@ -217,7 +225,7 @@ class Run implements LevelRun {
     const inR = this.ens.filter((en) => !en.dead && dist(en.x, en.y, t.x, t.y) <= s.range);
     if (id === 'fan') { for (const en of inR) { en.slow = 0.35; en.slowAmt = 0.35 + t.lvl * 0.07; this.dmg(en, s.dmg * dt * 4, true); if (s.sp.includes('freeze') && Math.random() < dt * 0.4) en.stun = 0.8; } t.ang += dt * (inR.length ? 8 : 1.5); return; }
     if (t.cd > 0 || !inR.length) return;
-    inR.sort((a, b) => b.d - a.d); const tg = inR[0]; t.ang = Math.atan2(tg.y - t.y, tg.x - t.x);
+    inR.sort(t.mode === 1 ? (a, b) => a.d - b.d : t.mode === 2 ? (a, b) => b.hp - a.hp : t.mode === 3 ? (a, b) => dist(a.x, a.y, t.x, t.y) - dist(b.x, b.y, t.x, t.y) : (a, b) => b.d - a.d); const tg = inR[0]; t.ang = Math.atan2(tg.y - t.y, tg.x - t.x);
     if (id === 'bells') { t.cd = s.rate; this.rings.push({ x: t.x, y: t.y, r: s.range, t: 0, col: pal.gold }); e.audio.sfx('jingle'); for (const en of inR) { en.stun = 1.0 + t.lvl * 0.2; this.dmg(en, s.dmg); } return; }
     if (id === 'lasso') { t.cd = s.rate; const pull = tg.t === 'boss' ? 60 : 150; tg.d = Math.max(0, tg.d - pull); if (tg.t === 'flyer') tg.fl = Math.max(0, tg.fl - 0.1); this.dmg(tg, s.dmg); this.fxl.push({ x1: t.x, y1: t.y - 20, x2: tg.x, y2: tg.y, t: 0.25, col: '#ff6f8f' }); e.audio.sfx('zap', 0.7); return; }
     t.cd = s.rate;
@@ -247,9 +255,12 @@ class Run implements LevelRun {
     g.fillStyle = '#3a2a4a'; g.beginPath(); g.arc(s0.x - 30, s0.y, 30, Math.PI / 2, -Math.PI / 2); g.fill(); text(g, 'GREMLINS', s0.x + 8, s0.y - 38, 11, '#6a3a9a', 'center', true);
     // workshop
     g.fillStyle = '#9a4a3a'; g.fillRect(sN.x - 34, sN.y - 46, 68, 62); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(sN.x - 40, sN.y - 44); g.lineTo(sN.x, sN.y - 76); g.lineTo(sN.x + 40, sN.y - 44); g.fill(); g.fillStyle = pal.gold; g.shadowColor = pal.gold; g.shadowBlur = 14; g.fillRect(sN.x - 22, sN.y - 30, 14, 16); g.fillRect(sN.x + 8, sN.y - 30, 14, 16); g.shadowBlur = 0; drawStar(g, sN.x, sN.y - 84, 9, pal.gold, t);
+    for (let d = (this.time * 50) % 90; d < this.total; d += 90) { const a = this.posAt(d), b = this.posAt(d + 6), an = Math.atan2(b.y - a.y, b.x - a.x); g.save(); g.translate(a.x, a.y); g.rotate(an); g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.moveTo(8, 0); g.lineTo(-6, -7); g.lineTo(-6, 7); g.fill(); g.restore(); }
     // range preview
     const def = this.place ? TOWERS.find((x) => x.id === this.place)! : null;
     if (def) { const cx = Math.floor(e.input.mx / CS), cy = Math.floor((e.input.my - OY) / CS); if (cy >= 0 && cy < ROWS) { const ok = !this.pathCells.has(`${cx},${cy}`) && !this.tws.some((tw) => tw.cx === cx && tw.cy === cy) && this.gold >= def.cost; g.fillStyle = ok ? 'rgba(59,227,197,.3)' : 'rgba(229,56,79,.35)'; g.fillRect(cx * CS, OY + cy * CS, CS, CS); g.strokeStyle = ok ? pal.good : pal.bad; g.lineWidth = 2; g.beginPath(); g.arc(cx * CS + CS / 2, OY + cy * CS + CS / 2, def.range, 0, TAU); g.stroke(); } }
+    if (!this.sel && !this.place) { const hc = Math.floor(e.input.mx / CS), hr = Math.floor((e.input.my - OY) / CS), ht = this.tws.find((q) => q.cx === hc && q.cy === hr); if (ht) { const s2 = this.stat(ht); g.strokeStyle = 'rgba(255,211,107,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(ht.x, ht.y, s2.range, 0, TAU); g.stroke(); } }
+    if (def) { const cx = Math.floor(e.input.mx / CS), cy = Math.floor((e.input.my - OY) / CS); if (cy >= 0 && cy < ROWS) { g.globalAlpha = 0.55; this.drawTower(g, { mode: 0, def, cx, cy, x: cx * CS + CS / 2, y: OY + cy * CS + CS / 2, lvl: 0, br: null, cd: 0, spent: 0, guards: 0, gcd: 0, buff: 0, ang: 0, pulse: 0 }, t); g.globalAlpha = 1; } }
     if (this.sel) { const s = this.stat(this.sel); g.strokeStyle = pal.gold; g.lineWidth = 2; g.fillStyle = 'rgba(255,211,107,.1)'; g.beginPath(); g.arc(this.sel.x, this.sel.y, s.range, 0, TAU); g.fill(); g.stroke(); }
     for (const tw of this.tws) this.drawTower(g, tw, t);
     for (const gd of this.gds) { g.fillStyle = '#c4854a'; g.beginPath(); g.arc(this.posAt(gd.d).x, this.posAt(gd.d).y, 10, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillRect(this.posAt(gd.d).x - 4, this.posAt(gd.d).y - 4, 8, 2); bar(g, this.posAt(gd.d).x - 12, this.posAt(gd.d).y - 20, 24, 4, gd.hp / gd.max, pal.good); }
@@ -261,6 +272,8 @@ class Run implements LevelRun {
     text(g, 'HERO', this.hero.x, this.hero.y + 24, 11, '#223', 'center', true);
     e.fx.draw(g); e.snow.draw(g, 40);
     this.drawHud(g);
+    if (this.flash > 0) { g.strokeStyle = `rgba(229,56,79,${this.flash * 2})`; g.lineWidth = 24; g.strokeRect(0, 0, W, H); }
+    if (this.hoverEn) { const en = this.hoverEn; const lbl = `${EDEF[en.t].name} ${Math.ceil(en.hp)}/${Math.ceil(en.max)}${en.armor ? ` · armor ${en.armor}` : ''}`; g.font = '14px system-ui'; const tw2 = g.measureText(lbl).width + 16; g.fillStyle = 'rgba(8,16,44,.92)'; g.fillRect(en.x - tw2 / 2, en.y - en.r - 46, tw2, 24); text(g, lbl, en.x, en.y - en.r - 29, 14, '#fff', 'center'); }
   }
   drawTower(g: CanvasRenderingContext2D, tw: Tw, t: number) {
     const { x, y } = tw, d = tw.def; g.save(); g.translate(x, y);
@@ -305,9 +318,10 @@ class Run implements LevelRun {
     text(g, `◉ ${this.gold}`, 190, 40, 26, pal.gold, 'left', true);
     text(g, this.endless ? `Wave ${Math.max(1, this.wave)} (endless)` : `Wave ${Math.max(1, this.wave)}/${this.waves}`, 400, 40, 24, '#fff', 'left', true);
     text(g, this.map.name, W - 20, 26, 18, pal.ice, 'right', true);
-    if (this.phase === 'prep') text(g, `Next wave in ${Math.ceil(this.timer)}s (Space to start now)`, W - 20, 50, 16, pal.gold, 'right');
-    else if (this.phase === 'spawn') text(g, `Gremlins incoming… ${this.queue.length} left`, W - 20, 50, 16, pal.bad, 'right');
-    else text(g, 'Clear the road!', W - 20, 50, 16, pal.good, 'right');
+    if (this.phase === 'prep') { text(g, `Next wave in ${Math.ceil(this.timer)}s (Space: call early for bonus) · T auto ${this.auto ? 'ON' : 'off'}`, W - 20, 50, 15, pal.gold, 'right'); const cnt: Record<string, number> = {}; for (const q of this.ensurePending()) cnt[q.type] = (cnt[q.type] ?? 0) + 1; text(g, 'Next: ' + Object.entries(cnt).map(([k, v]) => `${v} ${EDEF[k as ET].name}`).join(' · '), 400, 56, 12, pal.ice, 'left'); }
+    else if (this.phase === 'spawn') { bar(g, 400, 50, 220, 6, 1 - this.queue.length / Math.max(1, this.qTotal), pal.bad); }
+    if (this.phase === 'spawn') text(g, `Gremlins incoming… ${this.queue.length} left`, W - 20, 50, 16, pal.bad, 'right');
+    else if (this.phase === 'clear') text(g, 'Clear the road!', W - 20, 50, 16, pal.good, 'right');
     // bottom bar
     const by = OY + ROWS * CS; g.fillStyle = 'rgba(8,16,44,.92)'; g.fillRect(0, by, W, H - by);
     TOWERS.forEach((t, i) => { const ok = this.unlockedT(t); this.ui.button(g, e, 't:' + t.id, 8 + i * 99, by + 6, 95, 68, `${i + 1} ${t.name.split(' ').pop()}`, { enabled: ok && this.gold >= t.cost || this.place === t.id, color: this.place === t.id ? '#1f9a6a' : '#2d4aa8', size: 13, sub: ok ? `${t.cost} ◉` : 'locked' }); });
@@ -322,11 +336,12 @@ class Run implements LevelRun {
   }
   drawPanel(g: CanvasRenderingContext2D, tw: Tw) {
     const px = clamp(tw.x + 40, 10, W - 310), py = clamp(tw.y - 80, OY + 10, OY + ROWS * CS - 190); panel(g, px, py, 300, 180, 0.92);
-    text(g, `${tw.def.name} ${tw.lvl ? `Lv.${tw.lvl + 1} (${tw.br})` : ''}`, px + 12, py + 26, 16, pal.gold, 'left', true);
-    const s = this.stat(tw); text(g, `dmg ${s.dmg.toFixed(0)} · range ${s.range.toFixed(0)} · ${tw.def.id === 'fan' ? 'aura' : (1 / s.rate).toFixed(1) + '/s'}`, px + 12, py + 46, 13, '#fff');
+    text(g, `${tw.def.name.split(' ').slice(-1)[0]} ${tw.lvl ? `Lv.${tw.lvl + 1} (${tw.br})` : ''}`, px + 12, py + 22, 15, pal.gold, 'left', true);
+    const s = this.stat(tw); text(g, `dmg ${s.dmg.toFixed(0)} · range ${s.range.toFixed(0)} · ${tw.def.id === 'fan' ? 'aura' : 'dps ' + (s.dmg / s.rate).toFixed(0)} (U upgrade, X sell)`, px + 12, py + 46, 13, '#fff');
     const next = (br: 'A' | 'B') => tw.def[br][tw.lvl];
     const ok = (br: 'A' | 'B') => (tw.br === null || tw.br === br) && !!next(br) && this.gold >= next(br).cost;
     (['A', 'B'] as const).forEach((br, i) => { const m = next(br); const show = tw.br === null || tw.br === br; if (show) this.ui.button(g, this.e, 'up' + br, px + 10 + (tw.br ? 0 : i * 140), py + 58, tw.br ? 280 : 136, 50, m ? m.n : 'Max level', { enabled: ok(br), size: 13, sub: m ? `${m.cost} ◉` : undefined }); });
+    this.ui.button(g, this.e, 'mode', px + 190, py + 4, 104, 26, ['First', 'Last', 'Strong', 'Close'][tw.mode], { size: 13, color: '#3a3f7a' });
     this.ui.button(g, this.e, 'sell', px + 10, py + 118, 280, 40, `Sell (+${Math.round(tw.spent * this.sellMul)} ◉)`, { size: 15, color: '#8a2a3a' });
   }
 }

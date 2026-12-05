@@ -148,7 +148,7 @@ class Level implements LevelRun {
   grid: Cell[] = []; bx = W / 2; by = H / 2 + 30; br = 14; ballT = 0; rolled: number[] = []; rollDist = 0; lastX = 0; lastY = 0; ballSnd = 0;
   tray: { r: number; placed: boolean; x: number; y: number }[] = []; drag = -1; stack: number[] = []; stab: number[] = []; wob = 0; wobT = 0; msg = ''; msgT = 0;
   dress: Dress = {}; tab: Slot = 'hat'; judge = { size: 0, stab: 0, req: 0, creat: 0, total: 0, lines: [] as string[] }; judgeT = 0;
-  gallery: Gal[] = []; parX = -200; parT = 0; confetti = false; hint = '';
+  placedIdx: number[] = []; gallery: Gal[] = []; parX = -200; parT = 0; confetti = false; hint = '';
   constructor(c: LevelCtx) {
     this.c = c; this.e = c.engine; this.rng = mulberry32(c.seed + 99);
     this.commissions = c.level === 7 ? 4 : 3;
@@ -156,7 +156,7 @@ class Level implements LevelRun {
     this.nextOrder(); this.e.music('forge', 0.25);
   }
   nextOrder() {
-    this.order = makeOrder(this.c, this.idx, this.rng); this.phase = 'roll'; this.rolled = []; this.tray = []; this.stack = []; this.stab = []; this.dress = {};
+    this.order = makeOrder(this.c, this.idx, this.rng); this.phase = 'roll'; this.rolled = []; this.tray = []; this.stack = []; this.stab = []; this.placedIdx = []; this.dress = {};
     this.genGrid(); this.resetBall(); this.tab = 'hat';
     this.hint = this.c.level === 0 && this.idx === 0 ? 'Move the mouse (or WASD) to roll a snowball over fresh snow. It grows as it picks up snow. Press Space or click "Bank ball" when it reaches the green band.' : '';
   }
@@ -193,11 +193,13 @@ class Level implements LevelRun {
       }
       if ((id === 'bank' || inp.pressed('jump')) && this.br > 18) { this.bank(); }
       if (id === 'reset' || inp.pressed('alt')) { this.resetBall(); e.audio.sfx('error'); }
-    } else if (this.phase === 'stack') this.updateStack(id);
+    } else if (this.phase === 'stack') { if ((id === 'undo' || inp.keyBuf.has('KeyU')) && this.stack.length) { this.stack.pop(); this.stab.pop(); const ti = this.placedIdx.pop()!; this.tray[ti].placed = false; e.audio.sfx('error'); this.say('Undid the last ball'); } this.updateStack(id); }
     else if (this.phase === 'dress') {
       if (id?.startsWith('tab:')) this.tab = id.slice(4) as Slot;
       else if (id?.startsWith('acc:')) { const a = byId.get(id.slice(4))!; this.dress[a.slot] = this.dress[a.slot] === a.id ? undefined : a.id; e.audio.sfx('place'); e.fx.sparkle(W / 2, 300, pal.gold, 4); }
-      else if (id === 'finish') this.doJudge();
+      else if (id === 'finish' || inp.keyBuf.has('Enter')) this.doJudge();
+      else if (id === 'clear') { this.dress = {}; e.audio.sfx('error'); }
+      else if (id === 'rand') { const r = Math.random; for (const s of ['hat', 'scarf', 'nose', 'mood', 'buttons', 'prop', 'glasses', 'ear', 'chest', 'cape'] as Slot[]) { const opts = A.filter((a) => a.slot === s && has(this.c, a)); if (opts.length && r() < 0.6) this.dress[s] = opts[Math.floor(r() * opts.length)].id; } e.audio.sfx('upgrade'); e.fx.sparkle(W / 2 - 40, 300, pal.gold, 16); }
     } else if (this.phase === 'judge') { this.judgeT += dt; if (id === 'cont') this.advance(); }
     else if (this.phase === 'parade') {
       this.parT += dt; this.parX += dt * 110;
@@ -208,7 +210,7 @@ class Level implements LevelRun {
   }
   bank() {
     const c = this.cls(), [lo, hi] = CLASSES[c]; this.rolled.push(this.br);
-    this.e.audio.sfx(this.br >= lo && this.br <= hi ? 'upgrade' : 'place'); this.e.fx.sparkle(this.bx, this.by, this.br >= lo && this.br <= hi ? pal.gold : '#fff', 10);
+    this.e.audio.sfx(this.br >= lo && this.br <= hi ? 'upgrade' : 'place'); if (Math.abs(this.br - (lo + hi) / 2) < (hi - lo) * 0.15) this.e.fx.popup(this.bx, this.by - this.br - 10, 'Perfect size!', pal.gold, 22); this.e.fx.sparkle(this.bx, this.by, this.br >= lo && this.br <= hi ? pal.gold : '#fff', 10);
     if (this.rolled.length >= this.order.sizes.length) {
       this.tray = this.rolled.map((r, i) => ({ r, placed: false, x: 150, y: 150 + i * 120 })).sort((a, b) => a.r - b.r).map((b, i) => ({ ...b, y: 160 + i * 115 }));
       this.phase = 'stack'; this.hint = this.c.level === 0 && this.idx === 0 ? 'Drag the BIGGEST ball onto the glowing spot first, then stack smaller ones on top. Drop near the center to stay balanced.' : '';
@@ -229,7 +231,7 @@ class Level implements LevelRun {
           else {
             const off = Math.abs(b.x - SX), lim = (this.stack.length ? ref : b.r) * 0.6;
             if (this.stack.length && off > lim) { this.say('It toppled! Drop it closer to the center.'); this.e.audio.sfx('hurt'); this.e.shake(6); this.tray[this.drag] = { ...b, x: 150, y: 160 + this.drag * 115 }; this.wobT = 0.8; }
-            else { this.stack.push(b.r); this.stab.push(this.stack.length > 1 ? 1 - off / lim : 1 - Math.min(1, off / 100)); b.placed = true; this.wobT = 0.5; this.e.audio.sfx('place', 0.8 + this.stack.length * 0.1); this.e.fx.snowPuff(SX, tgtY + b.r, 8); }
+            else { this.placedIdx.push(this.drag); this.stack.push(b.r); this.stab.push(this.stack.length > 1 ? 1 - off / lim : 1 - Math.min(1, off / 100)); b.placed = true; this.wobT = 0.5; this.e.audio.sfx('place', 0.8 + this.stack.length * 0.1); this.e.fx.snowPuff(SX, tgtY + b.r, 8); }
           }
         } else { this.tray[this.drag] = { ...b, x: 150, y: 160 + this.drag * 115 }; }
         this.drag = -1;
@@ -244,7 +246,11 @@ class Level implements LevelRun {
     const met = this.order.needs.filter((n) => this.dress[n.slot] === n.id).length, req = met / this.order.needs.length;
     const extras = Object.keys(this.dress).filter((k) => this.dress[k] && !this.order.needs.some((n) => n.slot === k)).length, cr = Math.min(1, extras / 3);
     const total = Math.round(sz * 35 + st * 20 + req * 35 + cr * 10);
-    this.judge = { size: sz, stab: st, req, creat: cr, total, lines: [] };
+    const miss = this.order.needs.filter((n) => this.dress[n.slot] !== n.id).map((n) => byId.get(n.id)!.name);
+    const lines: string[] = [];
+    lines.push(total >= 85 ? `${this.order.client}: "It's perfect! Exactly what I imagined."` : total >= 65 ? `${this.order.client}: "Lovely work, thank you!"` : `${this.order.client}: "Hmm, it's... a snowman."`);
+    if (miss.length) lines.push(`Missing: ${miss.join(', ')}`); if (sz < 0.7) lines.push('Tip: aim for the green band when rolling.'); else if (st < 0.6) lines.push('Tip: drop balls closer to the center.');
+    this.judge = { size: sz, stab: st, req, creat: cr, total, lines };
     this.scores.push(total); this.coins += Math.round(total * 0.6) + 10;
     this.gallery.push({ balls: [...actual], dress: { ...this.dress } }); this.gallery = this.gallery.slice(-24); save.set('forge:gallery', this.gallery);
     this.phase = 'judge'; this.judgeT = 0; this.e.audio.sfx(total >= 80 ? 'win' : 'upgrade'); this.e.fx.sparkle(W / 2, 320, pal.gold, 20);
@@ -295,6 +301,8 @@ class Level implements LevelRun {
     // ball
     g.fillStyle = 'rgba(10,20,60,.25)'; g.beginPath(); g.ellipse(this.bx, this.by + this.br * 0.85, this.br * 0.95, this.br * 0.3, 0, 0, TAU); g.fill();
     sphere(g, this.bx, this.by, this.br);
+    { const [lo2, hi2] = CLASSES[this.cls()], ctr = (lo2 + hi2) / 2; g.setLineDash([6, 6]); g.strokeStyle = this.br >= lo2 && this.br <= hi2 ? pal.good : 'rgba(30,40,80,.5)'; g.lineWidth = 2; g.beginPath(); g.arc(this.bx, this.by, ctr, 0, TAU); g.stroke(); g.setLineDash([]); }
+    { const mx2 = this.e.input.mx, my2 = this.e.input.my; if (my2 > 70) { const cell = this.grid[clamp(Math.floor((my2 - 70) / CELL), 0, GY - 1) * GX + clamp(Math.floor(mx2 / CELL), 0, GX - 1)]; const nm = ({ powder: 'Powder: grows well', packed: 'Packed: steady', slush: 'Slush: grows fast', ice: 'Ice: barely grows' } as Record<string, string>)[cell.kind] + (cell.amt < 0.25 ? ' (used up!)' : ''); text(g, nm, mx2 + 14, my2 - 8, 13, '#223', 'left', true); } }
     // band meter
     const c = this.cls(), [lo, hi] = CLASSES[c], mx = W / 2 - 220, my = 78;
     panel(g, mx - 14, my - 6, 468, 52, 0.85);
@@ -315,11 +323,11 @@ class Level implements LevelRun {
     drawFrosty(g, SX, SY, this.stack, {}, 1, this.t, this.wob);
     text(g, 'Ball tray (biggest first!)', 150, 108, 16, '#fff', 'center', true, true);
     this.tray.forEach((b, i) => { if (b.placed) return; if (i !== this.drag) { b.x = 150; b.y = 160 + i * 115; } sphere(g, b.x, b.y, b.r); text(g, `${Math.round(b.r)}`, b.x, b.y + 5, 14, '#334', 'center', true); });
-    this.ui.button(g, this.e, 'noop', W - 250, 90, 0.1, 0.1, '');
+    this.ui.button(g, this.e, 'undo', W - 250, 90, 220, 46, 'Undo last ball (U)', { enabled: this.stack.length > 0, size: 17, color: '#3a3f7a' });
   }
   drawDress(g: CanvasRenderingContext2D) {
     const bs = this.stack, h = this.stackHeight(), sc = clamp(300 / (h + 60), 0.9, 2.0);
-    drawFrosty(g, W / 2 - 40, H - 100, bs, this.dress, sc, this.t);
+    drawFrosty(g, W / 2 - 40, H - 100, bs, this.dress, sc * (1 + Math.sin(this.t * 2) * 0.008), this.t);
     panel(g, 16, 76, 330, 40 + this.order.needs.length * 30 + 30);
     text(g, `${this.order.client} wants:`, 30, 104, 18, pal.gold, 'left', true);
     this.order.needs.forEach((n, i) => { const a = byId.get(n.id)!, ok = this.dress[n.slot] === n.id; text(g, `${ok ? '✔' : '○'} ${a.name}`, 30, 136 + i * 30, 17, ok ? pal.good : '#fff'); });
@@ -329,7 +337,9 @@ class Level implements LevelRun {
     tabs.forEach((s, i) => { const owned = A.filter((a) => a.slot === s && has(this.c, a)).length; this.ui.button(g, this.e, `tab:${s}`, px + (i % 5) * 100, 86 + Math.floor(i / 5) * 40, 96, 34, names[s], { size: 14, color: this.tab === s ? '#1f9a6a' : '#2d4aa8', enabled: owned > 0 }); });
     const items = A.filter((a) => a.slot === this.tab);
     items.forEach((a, i) => { const ok = has(this.c, a), on = this.dress[a.slot] === a.id; this.ui.button(g, this.e, 'acc:' + a.id, px + (i % 2) * 250, 180 + Math.floor(i / 2) * 44, 244, 38, a.name, { size: 15, enabled: ok, color: on ? '#1f9a6a' : '#2d4aa8', sub: ok ? undefined : `locked · ${PACKS.find((p) => p.id === a.pack)?.name}` }); });
-    this.ui.button(g, this.e, 'finish', 770, 612, 480, 60, 'Finish snowman', { color: '#1f9a6a' });
+    this.ui.button(g, this.e, 'finish', 1000, 612, 250, 60, 'Finish (Enter)', { color: '#1f9a6a' });
+    this.ui.button(g, this.e, 'rand', 770, 612, 110, 60, 'Surprise', { size: 16, color: '#7a3a9a' });
+    this.ui.button(g, this.e, 'clear', 886, 612, 108, 60, 'Clear', { size: 16, color: '#8a2a3a' });
   }
   drawJudge(g: CanvasRenderingContext2D) {
     drawFrosty(g, 300, H - 100, this.stack, this.dress, clamp(300 / (this.stackHeight() + 60), 0.9, 2.0), this.t);
@@ -337,10 +347,11 @@ class Level implements LevelRun {
     text(g, 'Judging…', 590, 168, 34, '#fff', 'left', true);
     const rows: [string, number, number][] = [['Ball sizes', j.size, 35], ['Stability', j.stab, 20], ['Commission match', j.req, 35], ['Creative touches', j.creat, 10]];
     rows.forEach(([n, v, mx], i) => { text(g, n, 590, 230 + i * 56, 20, '#fff'); bar(g, 790, 214 + i * 56, 320, 22, v * k, pal.good); text(g, `${Math.round(v * mx * k)}/${mx}`, 1190, 232 + i * 56, 18, pal.gold, 'right', true); });
-    text(g, `Score ${Math.round(j.total * k)}/100`, 590, 490, 44, pal.gold, 'left', true);
-    stars(g, 1000, 480, Math.floor(clamp(k * (j.total >= 80 ? 3 : j.total >= 60 ? 2 : 1), 0, 3) + 0.001), 3, 18);
-    text(g, `+${Math.round(j.total * 0.6) + 10} coins`, 590, 540, 20, '#fff');
-    this.ui.button(g, this.e, 'cont', 940, 520, 250, 50, this.idx + 1 >= this.commissions ? (this.c.level === 7 ? 'To the parade!' : 'Finish district') : 'Next commission', { enabled: this.judgeT > 1.2 });
+    j.lines.forEach((l, i) => text(g, l, 590, 440 + i * 20 - (j.lines.length - 1) * 0, i === 0 ? 15 : 14, i === 0 ? '#fff' : l.startsWith('Missing') ? pal.bad : pal.ice));
+    text(g, `Score ${Math.round(j.total * k)}/100`, 590, 520, 44, pal.gold, 'left', true);
+    stars(g, 1000, 510, Math.floor(clamp(k * (j.total >= 80 ? 3 : j.total >= 60 ? 2 : 1), 0, 3) + 0.001), 3, 18);
+    text(g, `+${Math.round(j.total * 0.6) + 10} coins`, 590, 560, 20, '#fff');
+    this.ui.button(g, this.e, 'cont', 940, 530, 250, 50, this.idx + 1 >= this.commissions ? (this.c.level === 7 ? 'To the parade!' : 'Finish district') : 'Next commission', { enabled: this.judgeT > 1.2 });
   }
   drawParade(g: CanvasRenderingContext2D) {
     const list = this.gallery.length ? this.gallery : [];

@@ -30,6 +30,7 @@ export class Engine {
   onQuitGame: (() => void) | null = null;
   fade = 0;
   root: HTMLElement;
+  muted = false; showFps = false; hoverNow = false; errStreak = 0; lowFpsT = 0; toast = ''; toastT = 0; onRestart: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -47,13 +48,15 @@ export class Engine {
       this.canvas.style.width = `${W * s}px`; this.canvas.style.height = `${H * s}px`;
     };
     window.addEventListener('resize', resize); resize();
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.autoPause(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.autoPause(); void this.audio.ctx?.suspend(); } else void this.audio.ctx?.resume(); });
+    this.canvas.tabIndex = 0; this.showFps = this.settings.showFps;
     window.addEventListener('blur', () => this.autoPause());
   }
 
   applySettings() {
     const s = this.settings;
-    this.audio.setVol({ master: s.master, music: s.music, sfx: s.sfx });
+    this.audio.setVol({ master: this.muted ? 0 : s.master, music: s.music, sfx: s.sfx });
+    this.showFps = s.showFps;
     this.input.setBindings(s.keys);
     this.fx.reduced = s.reducedMotion;
     setColorblind(s.colorblind);
@@ -72,7 +75,8 @@ export class Engine {
     if (this.audio.theme === THEMES[name]) { this.audio.setIntensity(intensity); return; }
     this.audio.playMusic(THEMES[name]); this.audio.setIntensity(intensity);
   }
-  shake(a: number) { if (!this.settings.reducedMotion) this.shakeAmt = Math.max(this.shakeAmt, a); }
+  say(m: string) { this.toast = m; this.toastT = 2.2; }
+  shake(a: number) { if (!this.settings.reducedMotion && this.settings.shake) this.shakeAmt = Math.max(this.shakeAmt, a); }
   hitstop(sec: number) { if (!this.settings.reducedMotion) this.hitstopT = Math.max(this.hitstopT, sec); }
 
   start() {
@@ -87,8 +91,9 @@ export class Engine {
       try {
         while (this.acc >= STEP) { this.tick(STEP); this.acc -= STEP; }
         this.render();
+        this.errStreak = 0;
       } catch (err) {
-        this.acc = 0; this.g.restore(); console.error('frame error', err);
+        this.acc = 0; this.g.restore(); this.errStreak++; if (this.errStreak < 4) console.error('frame error', err);
       }
       this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
     };
@@ -96,6 +101,12 @@ export class Engine {
   }
   tick(dt: number) {
     this.input.beginTick();
+    const kb = this.input.keyBuf;
+    if (kb.has('KeyM')) { this.muted = !this.muted; this.applySettings(); this.say(this.muted ? 'Sound off (M)' : 'Sound on (M)'); }
+    if (kb.has('KeyF')) { try { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen(); } catch {} }
+    if (kb.has('F3')) { this.showFps = !this.showFps; }
+    if (this.toastT > 0) this.toastT -= dt;
+    if (this.fps < 38 && this.settings.quality === 'high' && this.scene && (this.scene as any).pausable && !this.paused) { this.lowFpsT += dt; if (this.lowFpsT > 4) { this.settings.quality = 'low'; this.applySettings(); this.say('Low frame rate: switched to low quality'); this.lowFpsT = 0; } } else this.lowFpsT = 0;
     if (this.hitstopT > 0) { this.hitstopT -= dt; this.input.endTick(); return; }
     this.time += dt;
     this.tweens.update(dt);
@@ -111,16 +122,18 @@ export class Engine {
   }
   pauseMenu() {
     const i = this.input;
+    if (i.keyBuf.has('KeyR') && this.onRestart) { this.paused = false; this.onRestart(); return; }
     if (i.mclick) {
       const bx = W / 2 - 120;
       if (i.mx > bx && i.mx < bx + 240) {
         if (i.my > 300 && i.my < 350) { this.paused = false; this.audio.sfx('click'); }
-        else if (i.my > 370 && i.my < 420) { this.paused = false; this.onQuitGame?.(); }
+        else if (i.my > 360 && i.my < 410 && this.onRestart) { this.paused = false; this.onRestart(); }
+        else if (i.my > 420 && i.my < 470) { this.paused = false; this.onQuitGame?.(); }
       }
     }
   }
   render() {
-    const g = this.g;
+    const g = this.g; this.hoverNow = false;
     g.save();
     if (this.shakeAmt > 0) g.translate((Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt);
     this.scene?.draw(g);
@@ -134,7 +147,15 @@ export class Engine {
         g.fillStyle = hov ? '#3b5bb5' : '#22397a'; g.fillRect(W / 2 - 120, y, 240, 50);
         g.fillStyle = '#fff'; g.font = '22px system-ui'; g.fillText(label, W / 2, y + 33);
       };
-      btn(300, 'Resume'); btn(370, 'Quit to menu');
+      btn(300, 'Resume'); btn(360, 'Restart level (R)'); btn(420, 'Quit to menu');
+      const info = (this.scene as any)?.pauseInfo?.() as string[] | undefined;
+      info?.forEach((l, k) => { g.fillStyle = '#a8d8ff'; g.font = '16px system-ui'; g.fillText(l, W / 2, 510 + k * 24); });
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '14px system-ui'; g.fillText('M: mute · F: fullscreen · F3: fps · Esc/P: resume', W / 2, H - 24);
     }
+    this.canvas.style.cursor = this.hoverNow ? 'pointer' : 'default';
+    if (this.muted) { g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '16px system-ui'; g.textAlign = 'right'; g.fillText('🔇 muted', W - 12, H - 10); }
+    if (this.showFps) { g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(6, H - 28, 150, 22); g.fillStyle = '#9f9'; g.font = '13px monospace'; g.textAlign = 'left'; g.fillText(`${Math.round(this.fps)} fps · ${this.frameMs.toFixed(1)} ms`, 12, H - 12); }
+    if (this.toastT > 0) { g.globalAlpha = Math.min(1, this.toastT); g.fillStyle = 'rgba(8,16,44,.9)'; g.fillRect(W / 2 - 220, H - 80, 440, 40); g.fillStyle = '#fff'; g.font = '18px system-ui'; g.textAlign = 'center'; g.fillText(this.toast, W / 2, H - 53); g.globalAlpha = 1; }
+    if (this.errStreak > 30) { g.fillStyle = 'rgba(40,0,10,.92)'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.font = 'bold 32px system-ui'; g.textAlign = 'center'; g.fillText('Something went wrong in this scene.', W / 2, H / 2 - 10); g.font = '20px system-ui'; g.fillText('Reload the page to continue. Your progress is saved.', W / 2, H / 2 + 30); }
   }
 }

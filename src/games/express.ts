@@ -114,7 +114,7 @@ class Run implements LevelRun {
   e: Engine; c: LevelCtx; m: Map; world: number; lv: number;
   p = { x: 0, y: 0, vx: 0, vy: 0, w: 30, h: 56, ground: false, coyote: 0, buf: 0, dj: true, glide: 0, slide: 0, face: 1, dead: 0, sq: 1, onPlat: -1, wasGround: false };
   cam = 0; time = 0; deaths = 0; got = 0; check = 0; spawn = { x: 0, y: 0 }; crumb = new Map<number, number>(); crumbGone: { i: number; t: number }[] = [];
-  boss: Boss | null = null; projs: Proj[] = []; bossHeld = 0; won = 0; par: number; ph = 0; hat: SnowmanLook['hat'] = 'beanie'; glideMax: number; jumpMul: number; spdMul: number; magnet: number; coyoteMax: number; hint = ''; hintT = 0; saws: number[] = []; flash = 0; trailT = 0; bgT = 0;
+  boss: Boss | null = null; projs: Proj[] = []; bossHeld = 0; won = 0; par: number; ph = 0; hat: SnowmanLook['hat'] = 'beanie'; glideMax: number; jumpMul: number; spdMul: number; magnet: number; coyoteMax: number; hint = ''; hintT = 0; stompCombo = 0; invT = 0; peakVy = 0; saws: number[] = []; flash = 0; trailT = 0; bgT = 0;
   constructor(c: LevelCtx) {
     this.c = c; this.e = c.engine; this.world = Math.floor(c.level / 8); this.lv = c.level % 8;
     this.m = this.lv === 7 ? bossMap() : generate(this.world, this.lv, c.seed, [0.75, 1, 1.15][c.diff]);
@@ -127,15 +127,16 @@ class Run implements LevelRun {
     this.e.music('express', 0.45 + this.world * 0.08);
   }
   total() { return this.m.gifts.length; }
+  pauseLines() { return [this.boss ? 'Boss: stomp it while it is dazed' : `Par time ${Math.round(this.par)}s · gifts ${this.got}/${this.total()}`]; }
   tile(tx: number, ty: number) { if (ty < 0) return tx < 0 || tx >= this.m.cols ? T.BLOCK : 0; if (ty >= ROWS) return 0; if (tx < 0 || tx >= this.m.cols) return this.m.boss ? T.BLOCK : tx < 0 ? T.BLOCK : 0; return this.m.grid[ty * this.m.cols + tx]; }
   setTile(tx: number, ty: number, t: number) { if (tx >= 0 && tx < this.m.cols && ty >= 0 && ty < ROWS) this.m.grid[ty * this.m.cols + tx] = t; }
 
-  die() {
-    if (this.p.dead > 0 || this.state !== 'playing') return;
+  die(force = false) {
+    if (this.p.dead > 0 || this.state !== 'playing' || (this.invT > 0 && !force)) return;
     this.p.dead = 0.8; this.deaths++; this.e.audio.sfx('hurt'); this.e.shake(10); this.e.hitstop(0.06);
     this.e.fx.burst(this.p.x, this.p.y - 20, 30, { color: '#f4f9ff', speed: 330, grav: 500, size: 6 }); this.e.fx.burst(this.p.x, this.p.y - 20, 10, { color: pal.red, speed: 250, grav: 500, size: 4, shape: 'star' });
   }
-  respawn() { this.p.x = this.spawn.x; this.p.y = this.spawn.y; this.p.vx = this.p.vy = 0; this.p.dead = 0; this.p.dj = true; this.p.glide = this.glideMax; this.projs = []; if (this.boss) { this.boss.state = 'idle'; this.boss.t = 1.5; this.boss.x = 22 * TS; this.boss.y = 12 * TS - this.boss.h; } this.cam = this.p.x - 400; }
+  respawn() { this.invT = 1.3; this.p.x = this.spawn.x; this.p.y = this.spawn.y; this.p.vx = this.p.vy = 0; this.p.dead = 0; this.p.dj = true; this.p.glide = this.glideMax; this.projs = []; if (this.boss) { this.boss.state = 'idle'; this.boss.t = 1.5; this.boss.x = 22 * TS; this.boss.y = 12 * TS - this.boss.h; } this.cam = this.p.x - 400; }
 
   update(dt: number) {
     const e = this.e, p = this.p, inp = e.input; this.time += dt; this.bgT += dt; this.hintT -= dt; this.flash = Math.max(0, this.flash - dt);
@@ -159,7 +160,8 @@ class Run implements LevelRun {
     if (p.buf > 0 && p.coyote > 0) { p.vy = -660 * this.jumpMul; p.coyote = 0; p.buf = 0; p.ground = false; p.slide = 0; p.sq = 1.25; e.audio.sfx('jump'); e.fx.snowPuff(p.x, p.y, 6); }
     else if (jumpPressed && !p.ground && p.dj && p.coyote <= 0) { p.vy = -560 * this.jumpMul; p.dj = false; p.buf = 0; p.sq = 1.2; e.audio.sfx('jump', 1.4); e.fx.burst(p.x, p.y, 10, { color: '#fff', shape: 'star', speed: 150, size: 4, max: 0.4 }); }
     if (!jumpHeld && p.vy < -240) p.vy = -240;
-    p.vy = Math.min(900, p.vy + 1900 * dt);
+    this.invT = Math.max(0, this.invT - dt);
+    p.vy = Math.min(1100, p.vy + 1900 * dt); if (!p.ground && p.vy > 0 && inp.down('down') && p.slide <= 0) p.vy = Math.min(1100, p.vy + 2600 * dt); this.peakVy = p.ground ? 0 : Math.max(this.peakVy, p.vy);
     if (!p.ground && p.vy > 60 && jumpHeld && !p.dj && p.glide > 0) { p.vy = Math.min(p.vy, 115); p.glide -= dt; if (Math.random() < 0.3) e.fx.burst(p.x - p.face * 14, p.y - 40, 1, { color: pal.red, speed: 30, size: 3, max: 0.4 }); }
     // wind
     for (const w of this.m.winds) if (p.x > w.x && p.x < w.x + w.w && p.y > w.y && p.y < w.y + w.h) { p.vy += w.fy * dt * (jumpHeld ? 1 : 0.7); p.vx += w.fx * dt; if (p.vy < -420) p.vy = -420; }
@@ -168,20 +170,21 @@ class Run implements LevelRun {
     // platform carry
     if (p.onPlat >= 0) { const pl = this.m.plats[p.onPlat]; p.x += pl.dx; p.y += pl.dy; }
     this.moveX((p.vx + carry) * dt); this.moveY(p.vy * dt);
-    if (p.y > ROWS * TS + 120) this.die();
-    if (p.ground && !p.wasGround) { e.fx.snowPuff(p.x, p.y, 5); p.sq = 0.8; if (p.vy >= 0) e.audio.sfx('land'); }
+    if (p.y > ROWS * TS + 120) this.die(true);
+    if (p.ground && !p.wasGround) { e.fx.snowPuff(p.x, p.y, 5); p.sq = 0.8; e.audio.sfx('land'); if (this.peakVy > 850) { e.shake(5); e.fx.snowPuff(p.x, p.y, 12, 6); } this.stompCombo = 0; }
     p.wasGround = p.ground; p.sq += (1 - p.sq) * Math.min(1, dt * 12);
-    if (p.ground) { p.dj = true; p.glide = this.glideMax; }
+    if (p.ground) { p.dj = true; p.glide = this.glideMax; this.stompCombo = 0; }
+    if (p.slide > 0 && Math.random() < 0.5) e.fx.burst(p.x - p.face * 14, p.y, 1, { color: '#fff', speed: 70, grav: 120, size: 3, max: 0.35 });
     if (p.ground && Math.abs(p.vx) > 200 && Math.random() < 0.25) e.fx.burst(p.x - p.face * 10, p.y, 1, { color: '#fff', speed: 40, grav: 80, size: 3, max: 0.3 });
     // hazards
     const bx = p.x - p.w / 2, by = p.y - p.h;
     for (let ty = Math.floor(by / TS); ty <= Math.floor((p.y - 1) / TS); ty++) for (let tx = Math.floor(bx / TS); tx <= Math.floor((bx + p.w) / TS); tx++) if (this.tile(tx, ty) === T.SPIKE) { const sx = tx * TS + 8, sy = ty * TS + 22; if (bx + p.w > sx && bx < sx + 32 && p.y > sy && by < sy + 26) this.die(); }
     // gifts
-    for (const g of this.m.gifts) if (!g.got && dist(g.x, g.y, p.x, p.y - p.h / 2) < 30 + this.magnet) { g.got = true; this.got++; this.coins++; e.audio.sfx('coin', 0.9 + (this.got % 8) * 0.06); e.fx.sparkle(g.x, g.y, pal.gold, 6); e.fx.popup(g.x, g.y - 10, '+1', pal.gold, 16); }
+    for (const g of this.m.gifts) if (!g.got && dist(g.x, g.y, p.x, p.y - p.h / 2) < 30 + this.magnet) { g.got = true; this.got++; this.coins++; if (this.got % 10 === 0) { this.coins += 3; e.fx.popup(g.x, g.y - 34, 'Streak! +3', pal.pink, 20); } e.audio.sfx('coin', 0.9 + (this.got % 8) * 0.06); e.fx.sparkle(g.x, g.y, pal.gold, 6); e.fx.popup(g.x, g.y - 10, '+1', pal.gold, 16); }
     // checkpoints
     for (let i = 0; i < this.m.checks.length; i++) { const c = this.m.checks[i]; if (!c.on && Math.abs(p.x - c.x) < 40) { c.on = true; this.spawn = { x: c.x, y: c.y + TS - 1 }; e.audio.sfx('jingle'); e.fx.sparkle(c.x, c.y, pal.gold, 14); e.fx.popup(c.x, c.y - 40, 'Checkpoint!', pal.gold, 20); } }
     // goal
-    if (!this.m.boss && p.x > this.m.goalX && p.x < this.m.goalX + TS * 2 && p.y > this.m.goalY) { this.won = 1.4; p.vx = 0; e.audio.sfx('win'); e.fx.sparkle(this.m.goalX + 40, this.m.goalY + 40, pal.gold, 40); }
+    if (!this.m.boss && p.x > this.m.goalX && p.x < this.m.goalX + TS * 2 && p.y > this.m.goalY) { this.won = 1.4; p.vx = 0; e.audio.sfx('win'); for (let k = 0; k < 4; k++) e.fx.burst(this.m.goalX + 45, this.m.goalY, 30, { color: [pal.red, pal.gold, pal.teal, pal.pink][k], shape: 'square', speed: 420, grav: 500, size: 5, max: 1.4 }); e.fx.sparkle(this.m.goalX + 40, this.m.goalY + 40, pal.gold, 40); }
     this.entities(dt);
     for (const s of this.m.signs) if (Math.abs(p.x - s.x) < 220) { this.hint = s.text; this.hintT = 0.3; }
     // camera
@@ -235,7 +238,7 @@ class Run implements LevelRun {
       if (!alive) continue;
       const hx = p.x - p.w / 2, hy = p.y - p.h;
       if (hx < en.x + en.w && hx + p.w > en.x && hy < en.y + en.h && p.y > en.y) {
-        if (en.type !== 'saw' && p.vy > 100 && p.y - 20 < en.y + en.h * 0.5) { en.alive = false; p.vy = -520; p.dj = true; this.coins += 2; e.audio.sfx('stomp'); e.fx.burst(en.x + en.w / 2, en.y + en.h / 2, 14, { color: '#f4f9ff', speed: 220, grav: 500, size: 5 }); e.fx.popup(en.x, en.y - 10, '+2', pal.gold, 18); e.hitstop(0.04); }
+        if (en.type !== 'saw' && p.vy > 100 && p.y - 20 < en.y + en.h * 0.5) { en.alive = false; p.vy = -520; p.dj = true; p.sq = 1.4; this.stompCombo++; this.coins += 2 * this.stompCombo; if (this.stompCombo > 1) e.fx.popup(en.x, en.y - 30, `Combo x${this.stompCombo}!`, pal.pink, 22); e.audio.sfx('stomp'); e.fx.burst(en.x + en.w / 2, en.y + en.h / 2, 14, { color: '#f4f9ff', speed: 220, grav: 500, size: 5 }); e.fx.popup(en.x, en.y - 10, '+2', pal.gold, 18); e.hitstop(0.04); }
         else this.die();
       }
     }
@@ -316,12 +319,13 @@ class Run implements LevelRun {
     e.fx.draw(g);
     g.restore();
     e.snow.draw(g, 50);
+    g.fillStyle = 'rgba(255,255,255,.55)'; for (let i = 0; i < 16; i++) { const fx = (((i * 173 - cam * 1.5 + t * 40) % W) + W) % W, fy = (t * 70 + i * 97) % H; g.beginPath(); g.arc(fx, fy, 3 + (i % 3), 0, TAU); g.fill(); }
     this.drawHud(g);
   }
   groundAt(x: number) { const tx = Math.floor(x / TS); for (let y = 0; y < ROWS; y++) if (solid(this.tile(tx, y))) return y * TS; return 12 * TS; }
   drawTile(g: CanvasRenderingContext2D, tt: number, tx: number, ty: number, wd: WorldDef, t: number) {
     const x = tx * TS, y = ty * TS; const above = this.tile(tx, ty - 1);
-    if (tt === T.SPIKE) { g.fillStyle = '#bfe9ff'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(x + i * 16, y + TS); g.lineTo(x + i * 16 + 8, y + 18); g.lineTo(x + i * 16 + 16, y + TS); g.fill(); } g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(x, y + TS - 1, TS, 0); return; }
+    if (tt === T.SPIKE) { g.fillStyle = `rgba(255,90,90,${0.1 + 0.08 * Math.sin(t * 5 + tx)})`; g.fillRect(x - 2, y + 12, TS + 4, TS - 12); g.fillStyle = '#bfe9ff'; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(x + i * 16, y + TS); g.lineTo(x + i * 16 + 8, y + 18); g.lineTo(x + i * 16 + 16, y + TS); g.fill(); } g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.strokeRect(x, y + TS - 1, TS, 0); return; }
     if (tt === T.BOUNCE) { g.fillStyle = '#e5384f'; g.fillRect(x + 2, y + 14, TS - 4, TS - 14); g.fillStyle = '#fff'; for (let i = 0; i < 3; i++) g.fillRect(x + 6 + i * 14, y + 14, 6, TS - 14); g.fillStyle = '#ff8fb8'; g.beginPath(); g.ellipse(x + TS / 2, y + 14, TS / 2 - 2, 8, 0, 0, TAU); g.fill(); return; }
     if (tt === T.CRUMB) { g.fillStyle = '#9fb9dd'; g.fillRect(x, y, TS, TS); g.strokeStyle = '#6a86b5'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + 8, y); g.lineTo(x + 20, y + 20); g.lineTo(x + 12, y + 44); g.stroke(); const k = ty * this.m.cols + tx; if (this.crumb.has(k)) { g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(x, y, TS, TS); } return; }
     if (tt === T.BLOCK) { g.fillStyle = '#3d4466'; g.fillRect(x, y, TS, TS); g.strokeStyle = '#5a6290'; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, TS - 4, TS - 4); g.fillStyle = '#2b3150'; g.beginPath(); g.arc(x + 8, y + 8, 2.5, 0, TAU); g.arc(x + TS - 8, y + 8, 2.5, 0, TAU); g.fill(); return; }
@@ -365,6 +369,7 @@ class Run implements LevelRun {
   }
   drawPlayer(g: CanvasRenderingContext2D) {
     const p = this.p, t = this.bgT; if (p.dead > 0) return;
+    if (this.invT > 0 && Math.floor(this.invT * 14) % 2) return;
     const moving = Math.abs(p.vx) > 30 && p.ground;
     const look: SnowmanLook = { hat: this.hat, hatColor: this.hat === 'santa' ? pal.red : this.hat === 'crown' ? pal.gold : this.hat === 'wizard' ? '#6a3aa8' : this.hat === 'antlers' ? '#8a5a2b' : pal.red, scarf: pal.good, accent: '#fff', mood: 'grin', eyeDir: p.face, buttons: 2, tilt: clamp(p.vx * 0.0004, -0.15, 0.15) + (moving ? Math.sin(t * 20) * 0.04 : 0), armAngle: p.ground ? 0.3 : 1.2 };
     g.save(); g.translate(p.x, p.y); g.scale(p.face >= 0 ? 1 : -1, 1);
@@ -380,6 +385,9 @@ class Run implements LevelRun {
     if (!this.m.boss) { drawGift(g, 520, 24, 0.9); text(g, `${this.got}/${this.total()}`, 540, 32, 20, pal.gold, 'left', true); }
     text(g, `${Math.floor(this.time / 60)}:${String(Math.floor(this.time % 60)).padStart(2, '0')}`, W - 20, 32, 20, pal.ice, 'right');
     text(g, `Deaths ${this.deaths}`, W - 120, 32, 16, '#fff', 'right');
+    if (!this.m.boss) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 44, W, 4); g.fillStyle = pal.gold; g.fillRect(0, 44, W * clamp(this.p.x / (this.m.cols * TS), 0, 1), 4); const cps = this.m.checks.filter((c) => c.on).length; text(g, `Checkpoints ${cps}/${this.m.checks.length}`, 660, 32, 14, pal.ice, 'left'); }
+    const best = this.c.profile.bests?.[String(this.c.level)]; if (best) text(g, `Best ${Math.floor(best / 60)}:${String(best % 60).padStart(2, '0')}`, W - 230, 32, 14, pal.gold, 'right');
+    if (this.p.y > (ROWS - 1) * TS + 10 && this.p.dead <= 0) { g.fillStyle = `rgba(229,56,79,${0.25 + 0.15 * Math.sin(this.bgT * 14)})`; g.fillRect(0, H - 40, W, 40); }
     if (!this.p.ground && !this.p.dj) bar(g, this.p.x - this.cam - 24, this.p.y - 78, 48, 6, this.p.glide / this.glideMax, pal.good);
     if (this.boss) { text(g, WORLDS[this.world].boss, W / 2, H - 46, 20, '#fff', 'center', true, true); bar(g, W / 2 - 220, H - 36, 440, 14, this.boss.hp / this.boss.max, pal.bad); }
     if (this.hintT > 0 && this.hint) { panel(g, W / 2 - 360, 70, 720, 50, 0.85); text(g, this.hint, W / 2, 102, 18, '#fff', 'center'); }
