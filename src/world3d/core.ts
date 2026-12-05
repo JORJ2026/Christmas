@@ -68,6 +68,25 @@ const M = {
 };
 export const mat = (color: number, emissive = 0, rough = 0.7) => new THREE.MeshStandardMaterial({ color, roughness: rough, emissive, emissiveIntensity: emissive ? 0.9 : 0 });
 
+let blobTex: THREE.CanvasTexture | null = null;
+/** Soft dark contact shadow that keeps characters from dissolving into the white snow. Place it on the ground each frame with placeBlob. */
+export function blobShadow(size = 2.4, opacity = 0.55) {
+  if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(10,18,46,.95)'); gr.addColorStop(0.55, 'rgba(10,18,46,.55)'); gr.addColorStop(1, 'rgba(10,18,46,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  m.rotation.x = -Math.PI / 2; m.scale.setScalar(size); m.renderOrder = 1; m.userData.size = size; return m;
+}
+export function placeBlob(blob: THREE.Mesh, w: World, x: number, z: number, lift = 0.07, k = 1) {
+  const y = w.height(x, z); blob.position.set(x, y + lift, z); blob.scale.setScalar(blob.userData.size * k);
+  const dx = w.height(x + 1, z) - w.height(x - 1, z), dz = w.height(x, z + 1) - w.height(x, z - 1); blob.rotation.set(-Math.PI / 2 + Math.atan(dz / 2), 0, -Math.atan(dx / 2), 'XYZ');
+}
+const outlineMat = new THREE.MeshBasicMaterial({ color: 0x1b2a5c, side: THREE.BackSide });
+/** Adds an inverted-hull outline to every sphere in a group so white bodies stay readable against snow. */
+export function outline(g: THREE.Object3D, grow = 1.07) {
+  const add: THREE.Mesh[] = [];
+  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry instanceof THREE.SphereGeometry && !m.userData.noOutline) add.push(m); });
+  for (const m of add) { const h = new THREE.Mesh(m.geometry, outlineMat); h.scale.setScalar(grow); h.userData.noOutline = true; m.add(h); }
+}
+
 export function makeSnowman(o: { hat?: 'top' | 'santa' | 'beanie' | 'none'; scarf?: number; scale?: number; hatColor?: number; tint?: number } = {}) {
   const g = new THREE.Group(), s = o.scale ?? 1;
   const sm = o.tint ? new THREE.MeshStandardMaterial({ color: o.tint, roughness: 0.85 }) : M.snow;
@@ -83,7 +102,7 @@ export function makeSnowman(o: { hat?: 'top' | 'santa' | 'beanie' | 'none'; scar
   if (o.hat === 'top') { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 16), mat(hc)); b.position.y = 2.72; const t = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.4, 16), mat(hc)); t.position.y = 2.95; g.add(b, t); }
   else if (o.hat === 'santa') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.7, 14), mat(0xd22b3a)); c.position.set(0, 2.98, -0.04); c.rotation.x = -0.15; const r = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 8, 18), M.snow); r.rotation.x = Math.PI / 2; r.position.y = 2.7; const p = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), M.snow); p.position.set(0, 3.3, -0.14); g.add(c, r, p); }
   else if (o.hat === 'beanie') { const c = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 10, 0, TAU, 0, Math.PI / 2), mat(0x2aa68f)); c.position.y = 2.62; g.add(c); }
-  g.scale.setScalar(s); return g;
+  outline(g); g.scale.setScalar(s); return g;
 }
 
 export class World {
@@ -225,7 +244,7 @@ export class World {
     geo.computeVertexNormals(); const n = geo.attributes.normal as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i), y = p.getY(i), slope = 1 - n.getY(i), v = vnoise(x * 0.5, z * 0.5) * 0.07 + (vnoise(x * 2.1, z * 2.1) - 0.5) * 0.05 * this.gfx.detail;
-      c.setRGB(0.93 - v, 0.96 - v * 0.8, 1.0); for (const pd of this.ponds) { const d = Math.hypot(x - pd.x, z - pd.z); if (d < pd.r * 1.3) c.lerp(new THREE.Color(0.55, 0.75, 0.95), smooth(pd.r * 1.3, pd.r * 0.9, d)); } if (slope > 0.12) c.lerp(new THREE.Color(0.46, 0.52, 0.64), smooth(0.12, 0.4, slope)); if (y < -3) c.lerp(new THREE.Color(0.62, 0.8, 1), smooth(-3, -9, y));
+      c.setRGB(0.86 - v, 0.91 - v * 0.8, 1.0); for (const pd of this.ponds) { const d = Math.hypot(x - pd.x, z - pd.z); if (d < pd.r * 1.3) c.lerp(new THREE.Color(0.55, 0.75, 0.95), smooth(pd.r * 1.3, pd.r * 0.9, d)); } if (slope > 0.12) c.lerp(new THREE.Color(0.46, 0.52, 0.64), smooth(0.12, 0.4, slope)); if (y < -3) c.lerp(new THREE.Color(0.62, 0.8, 1), smooth(-3, -9, y));
       o.tint?.(x, z, c); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -417,7 +436,8 @@ export class World {
 /** Third-person walking controller shared by the on-foot modes. */
 export class Walker {
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; onGround = true; jumps = 0; coyote = 0; speed = 9; jumpV = 11; maxJumps = 1; slip = 0; radius = 0.7; lastGround = 0; landed = false;
-  constructor(public w: World, public body: THREE.Object3D) { w.scene.add(body); }
+  blob: THREE.Mesh; squash = 0; phase = 0;
+  constructor(public w: World, public body: THREE.Object3D) { w.scene.add(body); this.blob = blobShadow(2.6); w.scene.add(this.blob); }
   update(dt: number, canMove = true, sprint = 1) {
     const w = this.w, a = canMove ? w.axis() : { x: 0, z: 0 }, s = this.speed * (w.down('ShiftLeft') ? 1.5 : 1) * sprint, cy = Math.cos(w.camYaw), sy = Math.sin(w.camYaw);
     const wx = a.x * cy + a.z * sy, wz = -a.x * sy + a.z * cy, acc = this.onGround ? (this.slip ? 3 : 18) : 7;
@@ -430,7 +450,14 @@ export class Walker {
     const g = w.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.6); this.landed = false;
     if (this.pos.y <= g + 0.02 && this.vel.y <= 0) { if (!this.onGround && this.vel.y < -6) { this.landed = true; w.sfx('land'); } this.pos.y = g; this.vel.y = 0; this.onGround = true; this.jumps = 0; this.lastGround = g; } else this.onGround = false;
     this.body.position.copy(this.pos); this.body.rotation.y = this.yaw;
-    const mv = Math.hypot(this.vel.x, this.vel.z); this.body.position.y += Math.abs(Math.sin(w.time * 12)) * 0.08 * Math.min(1, mv / 6) * (this.onGround ? 1 : 0);
-    this.body.rotation.z = Math.sin(w.time * 9) * 0.04 * Math.min(1, mv / 6);
+    const mv = Math.hypot(this.vel.x, this.vel.z), run = Math.min(1, mv / 6); this.phase += dt * (6 + mv * 0.9);
+    if (this.landed) this.squash = 1; this.squash = Math.max(0, this.squash - dt * 5);
+    this.body.position.y += Math.abs(Math.sin(this.phase)) * 0.1 * run * (this.onGround ? 1 : 0);
+    this.body.rotation.z = Math.sin(this.phase) * 0.05 * run; this.body.rotation.x = run * 0.1 + (this.onGround ? 0 : clamp(-this.vel.y * 0.01, -0.15, 0.15));
+    const sq = 1 - this.squash * 0.18 + (this.onGround ? 0 : clamp(this.vel.y * 0.006, -0.05, 0.1)); this.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
+    const aL = this.body.userData.armL as THREE.Object3D | undefined, aR = this.body.userData.armR as THREE.Object3D | undefined;
+    if (aL) aL.rotation.z = 1.0 + Math.sin(this.phase) * 0.7 * run + (this.onGround ? 0 : 0.5);
+    if (aR && !this.body.userData.armBusy) aR.rotation.z = -1.0 - Math.sin(this.phase) * 0.7 * run - (this.onGround ? 0 : 0.5);
+    placeBlob(this.blob, w, this.pos.x, this.pos.z, 0.07, this.onGround ? 1 : clamp(1 - (this.pos.y - w.height(this.pos.x, this.pos.z)) * 0.08, 0.4, 1));
   }
 }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Mode3D, World, Walker, makeSnowman, mat, rnd, TAU, dotTexture, clamp } from './core';
 import { save } from '../engine/save';
+import { Cast } from './cast';
 
 interface Plat { m: THREE.Mesh; x: number; y: number; z: number; hw: number; type: 'static' | 'move' | 'crumble' | 'bounce'; ax: number; az: number; ph: number; sp: number; cr: number; fall: number; ox: number; oy: number; oz: number; dx: number; dz: number; cp: boolean }
 interface Gift { m: THREE.Object3D; x: number; y: number; z: number; got: boolean; cache: number }
@@ -12,6 +13,7 @@ export function express3d(): Mode3D {
   let cp: { x: number; y: number; z: number } | null = null, trainT = 0, standing: Plat | null = null, hint = ''; const cacheMesh: THREE.Object3D[] = [], cachePos: THREE.Vector3[] = [];
   let train: THREE.Group | null = null, offGround = 0;
   const best = () => save.get<{ time: number; gifts: number }>('w3:express', { time: 0, gifts: 0 });
+  let cast!: Cast;
   const mode: Mode3D = {
     id: 'express', title: 'North Pole Express',
     opts: { size: 560, seg: 170, amp: 46, flat: 60, trees: 380, villages: 2, treeClear: 34, fog: 0.0062 },
@@ -20,7 +22,7 @@ export function express3d(): Mode3D {
     touch: [{ label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) {
       w = world; w.dbg.pl = () => pl; w.groundFn = (x, z, y) => { let b: number | null = null; for (const p of plats) { if (p.fall > 0.9) continue; if (Math.abs(x - p.x) <= p.hw && Math.abs(z - p.z) <= p.hw) { const top = p.y + 0.4; if (top <= y && (b === null || top > b)) b = top; } } return b; };
-      reset(); w.e.music('express', 0.5);
+      cast = new Cast(w); reset(); const st = plats.filter((p) => p.type === 'static' && p.hw >= 2); ['pip','nuggs','reed','quill','fenn','wagon'].forEach((id, i) => { const p = st[Math.floor(((i + 1) * st.length) / 7)]; if (p) cast.place(id, p.x, p.z, { y: p.y + 0.4 }); }); w.e.music('express', 0.5);
     },
     update(dt) { tick(dt); },
     dispose() { w.groundFn = null; },
@@ -102,7 +104,8 @@ export function express3d(): Mode3D {
     // hint
     let nd = 1e9, ni = -1; cachePos.forEach((p, i) => { if (!caches[i]) { const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < nd) { nd = d; ni = i; } } });
     hint = ni >= 0 ? arrow(cachePos[ni], nd, ni) : '';
-    w.setHud(hud());
+    cast.update(dt, pl.pos, pl.vel);
+    w.setHud(hud() + cast.hud());
   }
   function arrow(p: THREE.Vector3, d: number, i: number) {
     const ang = Math.atan2(p.x - pl.pos.x, p.z - pl.pos.z) - (w.camYaw + Math.PI), deg = -(ang * 180) / Math.PI;

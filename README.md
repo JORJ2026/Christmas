@@ -63,3 +63,7 @@ The playtime numbers in `docs/content-budget.md` are design estimates from level
 
 ## Credits
 Design, code, procedural art and music by Claude (Anthropic) with JECK. Merry Christmas!
+
+## The Lost Toys (v1.7)
+
+Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, wind-up mouse, tin robot, jug-band critters and more) are scattered through all five 3D modes. Walk up to one to meet it: it is saved to your collection (`Lost toys n/17` in the HUD), and in the walking modes up to five follow you. Characters now have contact shadows, outlines and slope-aligned feet so they sit on the snow instead of blending into it.

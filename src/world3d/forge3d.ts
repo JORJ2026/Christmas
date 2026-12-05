@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Mode3D, World, Walker, makeSnowman, mat, rnd, clamp, TAU, dotTexture } from './core';
 import { save } from '../engine/save';
+import { Cast } from './cast';
 
 const HATS = { top: { name: 'Top hat', c: 0x20232e }, santa: { name: 'Santa hat', c: 0xd22b3a }, beanie: { name: 'Beanie', c: 0x2aa68f } } as const;
 const SCARVES = [{ name: 'Red scarf', c: 0xd22b3a }, { name: 'Green scarf', c: 0x2a9a5a }, { name: 'Blue scarf', c: 0x3a7bd5 }, { name: 'Gold scarf', c: 0xf2c230 }];
@@ -24,13 +25,14 @@ export function forge3d(): Mode3D {
   const hatKeys = Object.keys(HATS) as HatK[], snowM = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.85, emissive: 0x2a3d70, emissiveIntensity: 0.5 });
   const trailM = new THREE.MeshBasicMaterial({ color: 0x8696b8, transparent: true, opacity: 0.55, depthWrite: false });
   const best = () => save.get<{ score: number; built: number }>('w3:forge', { score: 0, built: 0 });
+  let cast!: Cast;
   const mode: Mode3D = {
     id: 'forge', title: 'Frosty Forge',
     opts: { size: 420, seg: 140, amp: 22, flat: 70, trees: 420, villages: 3, treeClear: 38 },
     help: ['Roll snow into giant balls, stack them into snowmen and dress them to order.', 'E: start rolling / drop the ball on a glowing plot / dress a snowman', 'WASD move · Mouse look · Space jump', `Roll over fresh snow to grow the ball. Base big, middle medium, head small. Build ${GOAL} snowmen.`],
     mobileHelp: ['Left thumb: move · Right side: drag to look', 'ACT: roll a snowball / drop it on a glowing ring / dress a snowman', 'Roll over fresh snow to grow the ball. Base big, middle medium, head small.', `Build ${GOAL} snowmen and dress them to order.`],
     touch: [{ label: 'ACT', code: 'KeyE' }, { label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
-    init(world) { w = world; w.dbg.pl = () => pl; reset(); w.e.music('forge', 0.4); },
+    init(world) { w = world; w.dbg.pl = () => pl; cast = new Cast(w); ['maestro','pip','yeti','jingle','glimmer','nuggs'].forEach((id, i) => { const a = i * 1.05 + 0.9, d = 40 + i * 13; cast.place(id, Math.cos(a) * d, Math.sin(a) * d, { wander: 6 }); }); reset(); w.e.music('forge', 0.4); },
     update(dt) { tick(dt); },
   };
   function signTex(p: Plot) {
@@ -130,7 +132,8 @@ export function forge3d(): Mode3D {
       else if (nb) { loose.splice(loose.indexOf(nb), 1); rolling = nb; w.sfx('click'); }
       else { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), snowM); m.castShadow = true; m.scale.setScalar(0.5); w.scene.add(m); rolling = { m, r: 0.5 }; w.sfx('click'); }
     }
-    w.setHud(hud());
+    cast.update(dt, pl.pos, pl.vel);
+    w.setHud(hud() + cast.hud());
   }
   function hud() {
     const b = best(), r = rolling ? rolling.r : 0, want = r >= 1.4 ? 'BASE size' : r >= 0.8 ? 'MIDDLE size' : r >= 0.45 ? 'HEAD size' : 'tiny';

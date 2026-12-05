@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Mode3D, World, makeSnowman, mat, rnd, clamp, TAU, dotTexture, hash2 } from './core';
 import { save } from '../engine/save';
+import { Cast } from './cast';
 
 interface House { x: number; z: number; ty: number; m: THREE.Group }
 interface Wraith { g: THREE.Group; hp: number; cd: number; ph: number; sp: number }
@@ -14,13 +15,14 @@ export function sleigh3d(): Mode3D {
   let yaw = 0, pitch = 0, roll = 0, speed = 30, hp = 6, delivered = 0, timeLeft = 540, score = 0, over = false, fireCd = 0, inv = 0, spawnT = 4, kills = 0, scrape = 0, kt = 0;
   const best = () => save.get<{ delivered: number; score: number }>('w3:sleigh', { delivered: 0, score: 0 });
   const boltG = new THREE.SphereGeometry(0.7, 8, 6);
+  let cast!: Cast; const zeroV = new THREE.Vector3();
   const mode: Mode3D = {
     id: 'sleigh', title: 'Midnight Sleigh',
     opts: { size: 1700, seg: 220, amp: 70, flat: 90, trees: 1500, villages: 0, treeClear: 60, fog: 0.0026 },
     help: ['Fly the sleigh anywhere in a huge snowy night. Deliver presents down glowing chimneys before dawn.', 'Mouse steer (or WASD / arrows) · Shift boost · S brake · Click fire star bolts · Space drop a gift', `Deliver ${GOAL} gifts. Storm wraiths hunt you, so shoot them down.`, 'Fly low over a lit beam and press Space. Do not scrape the ground!'],
     mobileHelp: ['Left thumb: steer and pitch · Right side: drag to steer too', 'FIRE shoots star bolts (hold) · GIFT drops a present · BOOST speeds up', 'Fly low over a golden beam, then tap GIFT. Do not scrape the ground!', `Deliver ${GOAL} gifts before dawn.`],
     touch: [{ label: 'FIRE', code: 'Mouse0' }, { label: 'GIFT', code: 'Space' }, { label: 'BOOST', code: 'ShiftLeft' }],
-    init(world) { w = world; w.dbg.pos = () => pos; build(); reset(); w.e.music('sleigh', 0.5); },
+    init(world) { w = world; w.dbg.pos = () => pos; cast = new Cast(w); ['moonwhisker','glimmer','jingle','bolt','tumble'].forEach((id, i) => { const a = i * 1.26 + 0.3, d = 220 + i * 70; const x = Math.cos(a) * d, z = Math.sin(a) * d; cast.place(id, x, z, { fly: 60 + (i % 2) * 20 }); }); build(); reset(); w.e.music('sleigh', 0.5); },
     update(dt) { tick(dt); },
   };
   function house(x: number, z: number) {
@@ -104,7 +106,8 @@ export function sleigh3d(): Mode3D {
       if (!dead && p.y < w.height(p.x, p.z)) dead = true;
       if (dead) { w.scene.remove(b.m); bolts.splice(bolts.indexOf(b), 1); }
     }
-    w.setHud(hud());
+    cast.update(dt, pos, zeroV);
+    w.setHud(hud() + cast.hud());
   }
   function hud() {
     let near: House | null = null, nd = 1e9; for (const t of targets) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < nd) { nd = d; near = t; } }
