@@ -6,7 +6,7 @@ const games = process.argv.slice(3).length ? process.argv.slice(3) : ['smash', '
 const exe = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => fs.existsSync(p));
 const shots = process.env.SHOTS ?? '/tmp/shots';
 fs.mkdirSync(shots, { recursive: true });
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox', '--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 let failed = 0;
 for (const id of games) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });

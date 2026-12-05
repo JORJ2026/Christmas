@@ -114,7 +114,7 @@ class Run implements LevelRun {
 
   // ---------- update
   update(dt0: number) {
-    const e = this.e, inp = e.input; this.ui.clicked; const id = this.ui.clicked(e);
+    const e = this.e, inp = e.input; const id = this.ui.clicked(e);
     this.msgT -= dt0; this.hintT -= dt0;
     for (let i = 0; i < 8; i++) if (inp.keyBuf.has(`Digit${i + 1}`)) { const t = TOWERS[i]; if (this.unlockedT(t)) { this.place = t.id; this.sel = null; } }
     if (inp.pressed('jump')) this.startWave();

@@ -451,6 +451,6 @@ const def: GameDef = {
   campaignLevels: 10,
   levelName: (i) => NAMES[i], levelIntro: (i) => INTROS[i], levelMinutes: (i) => 3.2 + (i >= 5 ? 1.6 : 0.8) + (BOSSES[i] ? 1.2 : 0),
   shop, createLevel: (c) => new Level(c),
-  emblem(g, x, y, t) { drawSnowman(g, x, y + 80, 2.8, { hat: 'top', hatColor: pal.ink, scarf: pal.good, accent: '#fff', mood: 'grin', armAngle: 1 + Math.sin(t * 3) * 0.3, tilt: Math.sin(t * 2) * 0.03 }); sky; },
+  emblem(g, x, y, t) { drawSnowman(g, x, y + 80, 2.8, { hat: 'top', hatColor: pal.ink, scarf: pal.good, accent: '#fff', mood: 'grin', armAngle: 1 + Math.sin(t * 3) * 0.3, tilt: Math.sin(t * 2) * 0.03 }); void sky; },
 };
 export default def;

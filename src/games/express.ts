@@ -28,7 +28,7 @@ interface Sign { x: number; text: string }
 interface Proj { x: number; y: number; vx: number; vy: number; r: number; grav: number; life: number; kind: 'bomb' | 'wave' | 'saw' | 'spike' }
 interface Map { cols: number; grid: Uint8Array; gifts: Gift[]; enemies: Enemy[]; plats: Plat[]; icicles: Icicle[]; winds: Wind[]; checks: Check[]; signs: Sign[]; goalX: number; goalY: number; start: { x: number; y: number }; boss?: boolean }
 
-function generate(world: number, lv: number, seed: number, diffMul: number): Map {
+export function generate(world: number, lv: number, seed: number, diffMul: number): Map {
   const r = mulberry32(seed * 31 + world * 7 + lv), d = clamp((world * 8 + lv) / 47, 0, 1), dd = clamp(d * diffMul, 0, 1.2);
   const cap = 140 + Math.floor(d * 70);
   const cols: number[][] = []; // each col: top row, tile type of the top (rows below are snow/body)

@@ -235,7 +235,6 @@ export class GameShell implements Scene {
       }
       default: break;
     }
-    if (this.mode === 'story' && false) center(g, '', 0);
   }
 }
-void rrect; void drawSnowman;
+void rrect; void drawSnowman; void center;

@@ -1,0 +1,23 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Install browser for smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test every game (boots each game and plays with scripted input)
+        run: |
+          npx vite preview --port 4173 &
+          sleep 3
+          SECS=6 node tests/smoke.mjs http://localhost:4173/
