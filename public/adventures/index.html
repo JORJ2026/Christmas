@@ -5,6 +5,48 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Adventures</title>
   <style>
+
+/* dancing Santa music box */
+.prop.dancer { transform-origin: 50% 100%; filter: drop-shadow(0 6px 6px rgba(0,0,0,.45)); }
+.prop.dancer .s-body, .prop.dancer .s-head, .prop.dancer .s-arm-l, .prop.dancer .s-arm-r, .prop.dancer .s-leg-l, .prop.dancer .s-leg-r, .prop.dancer .s-pom { transform-box: fill-box; }
+.prop.dancer .s-body { transform-origin: 50% 100%; }
+.prop.dancer .s-arm-l { transform-origin: 85% 15%; } .prop.dancer .s-arm-r { transform-origin: 15% 15%; }
+.prop.dancer .s-head { transform-origin: 50% 90%; } .prop.dancer .s-pom { transform-origin: 10% 90%; }
+.prop.dancer .s-leg-l, .prop.dancer .s-leg-r { transform-origin: 50% 0%; }
+.prop.dancer.dancing .s-body { animation: sBob .5s ease-in-out infinite; }
+.prop.dancer.dancing .s-head { animation: sHead 1s ease-in-out infinite; }
+.prop.dancer.dancing .s-arm-l { animation: sArmL .5s ease-in-out infinite; }
+.prop.dancer.dancing .s-arm-r { animation: sArmR .5s ease-in-out infinite; }
+.prop.dancer.dancing .s-leg-l { animation: sLegL 1s ease-in-out infinite; }
+.prop.dancer.dancing .s-leg-r { animation: sLegR 1s ease-in-out infinite; }
+.prop.dancer.dancing .s-pom { animation: sPom .5s ease-in-out infinite; }
+.prop.dancer:not(.dancing) .s-head { animation: sIdle 3s ease-in-out infinite; }
+@keyframes sBob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-6px) scale(.97, 1.04); } }
+@keyframes sHead { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes sArmL { 0%, 100% { transform: rotate(-55deg); } 50% { transform: rotate(15deg); } }
+@keyframes sArmR { 0%, 100% { transform: rotate(15deg); } 50% { transform: rotate(-55deg); } }
+@keyframes sLegL { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(8deg); } }
+@keyframes sLegR { 0%, 100% { transform: rotate(8deg); } 50% { transform: rotate(-14deg); } }
+@keyframes sPom { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
+@keyframes sIdle { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { .prop.dancer.dancing * { animation: none !important; } }
+
+/* ---- master list of all games ---- */
+.glist { position: fixed; inset: 0; z-index: 60; display: none; background: rgba(8, 4, 2, .86); backdrop-filter: blur(6px); overflow: auto; padding: 4vh 3vw; }
+.glist.show { display: block; }
+.glist-box { max-width: 1180px; margin: 0 auto; background: linear-gradient(#2b1a0e, #1b0f07); border: 1px solid rgba(232, 203, 133, .35); box-shadow: 0 20px 60px rgba(0,0,0,.6); padding: 18px 22px 26px; color: #f4e6c8; font-family: Georgia, "Times New Roman", serif; }
+.glist-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.glist-head h2 { margin: 0; font-size: 1.6rem; color: #e8cb85; letter-spacing: 1px; }
+.glist-head span { opacity: .7; flex: 1; }
+.glist-head .panel-btn { width: auto; padding: 8px 18px; }
+.glist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.gcard { display: flex; flex-direction: column; background: rgba(255, 240, 210, .06); border: 1px solid rgba(232, 203, 133, .22); text-decoration: none; color: inherit; }
+.gcard:hover, .gcard:focus-visible { border-color: #e8cb85; background: rgba(255, 240, 210, .12); outline: none; }
+.gshot { position: relative; aspect-ratio: 16 / 10; background: #120a05 center / cover no-repeat; display: flex; align-items: center; justify-content: center; font-size: 2.6rem; overflow: hidden; }
+.gshot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ginfo { padding: 9px 12px 12px; }
+.gtitle { font-weight: 700; font-size: 1rem; color: #fff1cf; }
+.gday { font-size: .78rem; opacity: .7; margin-top: 2px; }
 /* ---- Claymation mode ---- */
 body.clay #stage { filter: saturate(1.45) contrast(1.08) brightness(1.05) sepia(.08); translate: var(--cx, 0) var(--cy, 0); rotate: var(--cr, 0); }
 body.clay .grain { opacity: .55 !important; mix-blend-mode: multiply; }
@@ -2129,7 +2171,8 @@ body:not(.g2) .mug .steam { display: none; }
     <label class="opt"><input type="checkbox" id="previewToggle" /> <span>Unlock all: every drawer, level, mode and setting</span></label>
     <label class="opt"><input type="checkbox" id="clayToggle" /> <span>Claymation mode (stop-motion clay look)</span></label>
     <label class="opt"><input type="checkbox" id="motionToggle" checked /> <span>Camera follows mouse</span></label>
-    <label class="opt"><input type="checkbox" id="musicToggle" checked /> <span>Music box (Silent Night)</span></label>
+    <label class="opt"><input type="checkbox" id="musicToggle" checked /> <span>Dancing Santa music box (shuffled carols)</span></label>
+    <button type="button" class="panel-btn" id="listBtn">All games: master list</button>
     <button type="button" class="panel-btn" id="resetBtn">Close all drawers</button>
     <button type="button" class="panel-btn" id="replayBtn">Replay the intro</button>
     <p class="panel-note">Drag or move the mouse to look around. Click a drawer to open it.</p>
@@ -2151,6 +2194,12 @@ body:not(.g2) .mug .steam { display: none; }
     </div>
   </div>
 
+  <div class="glist" id="glist" aria-hidden="true">
+    <div class="glist-box" role="dialog" aria-modal="true" aria-label="All games">
+      <div class="glist-head"><h2>All games</h2><span id="glistCount"></span><button type="button" class="panel-btn" id="glistClose">Close</button></div>
+      <div class="glist-grid" id="glistGrid"></div>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status"></div>
 
   <div class="santa" id="santa" aria-live="assertive">
@@ -2175,7 +2224,7 @@ body:not(.g2) .mug .steam { display: none; }
   //  `icon` is what pops out of the drawer; `blurb` is optional.
   // =================================================================
   const GAMES = [
-    { day: 1,  title: "Frostbound", url: "../", icon: "☃️",
+    { day: 1,  title: "Frostbound", url: "../", icon: "☃️", shot: "shots/frostbound.jpg",
       blurb: "Five snowman Christmas games: Snowman Smash, Frosty Forge, North Pole Express, Elf Defense and Midnight Sleigh, each with a 3D open-world mode." },
     { day: 2,  title: "Pet Simulator", icon: "🐾", blurb: "Pick a pet game to play.",
       links: [{ label: "Critter Haven", url: "https://jorj2026.github.io/PetSim/games/critter-haven/index.html" }, { label: "Pawprint 2026", url: "https://jorj2026.github.io/PetSim/games/pawprint2026/index.html" }] },
@@ -2825,11 +2874,40 @@ body:not(.g2) .mug .steam { display: none; }
     <path d="M6 44 L174 44" stroke="#c89a58" stroke-width="2" stroke-dasharray="6 3"/>
   </svg>`;
 
+  let danceTimer = null;
+  function setDancing(on, secs) {
+    const sb = document.getElementById("santaBox"); if (!sb) return;
+    sb.classList.toggle("dancing", on); clearTimeout(danceTimer);
+    if (on) { danceTimer = setTimeout(() => sb.classList.remove("dancing"), secs * 1000); if (lastSong) sb.title = "Now playing: " + lastSong + " (click for the next carol)"; }
+  }
+  const SANTA_SVG = `<svg viewBox="0 0 96 128" width="100%" height="100%" style="overflow:visible">
+    <ellipse cx="48" cy="124" rx="30" ry="5" fill="rgba(0,0,0,.35)"/>
+    <g class="s-body">
+      <g class="s-leg-l"><rect x="34" y="96" width="12" height="22" fill="#2a1a12"/><rect x="30" y="114" width="18" height="9" fill="#14100c"/></g>
+      <g class="s-leg-r"><rect x="50" y="96" width="12" height="22" fill="#2a1a12"/><rect x="48" y="114" width="18" height="9" fill="#14100c"/></g>
+      <path d="M26 100 C22 64 30 46 48 46 C66 46 74 64 70 100 Z" fill="#c8202e"/>
+      <rect x="26" y="84" width="44" height="7" fill="#1a1210"/><rect x="42" y="82" width="12" height="11" fill="#e8c860"/>
+      <rect x="22" y="96" width="52" height="9" fill="#f6f1e6"/>
+      <g class="s-arm-l"><path d="M30 54 C16 56 10 70 12 82" stroke="#c8202e" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="12" cy="84" r="6" fill="#f6f1e6"/></g>
+      <g class="s-arm-r"><path d="M66 54 C80 56 86 70 84 82" stroke="#c8202e" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="84" cy="84" r="6" fill="#f6f1e6"/></g>
+      <g class="s-head"><circle cx="48" cy="36" r="15" fill="#f1c9a4"/>
+        <path d="M33 38 C33 58 63 58 63 38 C58 48 38 48 33 38 Z" fill="#f6f1e6"/>
+        <circle cx="42" cy="34" r="2" fill="#222"/><circle cx="54" cy="34" r="2" fill="#222"/><circle cx="48" cy="39" r="3" fill="#e08a7a"/>
+        <path d="M32 30 C32 6 64 6 64 30 C58 22 38 22 32 30 Z" fill="#c8202e"/>
+        <rect x="31" y="26" width="34" height="7" fill="#f6f1e6"/>
+        <g class="s-pom"><path d="M60 14 C74 12 78 24 74 34" stroke="#c8202e" stroke-width="8" fill="none" stroke-linecap="round"/><circle cx="74" cy="36" r="6" fill="#f6f1e6"/></g>
+      </g>
+    </g></svg>`;
   function buildHearthProps() {
     const H = $("decorHearth");
     // knit throw draped over the left corner of the hearth
     planeShadow(H, 400, 1290, 190, 120, 130, 0.35);
     makeProp(H, 404, 1262, 176, 150, 198, THROW_SVG, "prop throw");
+    // dancing Santa music box on the mantel: dances while a carol plays, click to wind / skip
+    const L2 = $("decorLeft");
+    const santa = makeProp(L2, 345, 648, 96, 128, 40, SANTA_SVG, "prop dancer"); santa.id = "santaBox"; santa.title = "Dancing Santa music box (click for the next carol)";
+    santa.style.pointerEvents = "auto"; santa.style.cursor = "pointer";
+    santa.addEventListener("click", (ev) => { ev.stopPropagation(); ensureAudio(); musicOn = true; store.set("advHouse.music", true); $("musicToggle").checked = true; if (actx) scheduleMusic(0.1); toast("Santa winds up the next carol"); });
     // cocoa
     planeShadow(H, 870, 1290, 80, 40, 150, 0.6);
     const mug = makeProp(H, 884, 1236, 48, 54, 150, MUG_SVG, "prop mug");
@@ -2908,7 +2986,7 @@ body:not(.g2) .mug .steam { display: none; }
   }
 
   // ---------------------------------------------------------------
-  // Ambience: low fire rumble, wind outside, music box (Silent Night)
+  // Ambience: low fire rumble, wind outside, music box (shuffled carols)
   // ---------------------------------------------------------------
   let ambGain = null, musicOn = store.get("advHouse.music", true), musicTimer = null;
   function loopNoise(seconds, brown) {
@@ -2951,8 +3029,23 @@ body:not(.g2) .mug .steam { display: none; }
   }
   // Silent Night (Franz Gruber, 1818 – public domain); [note, eighths]
   const SILENT_NIGHT = "G5 3 A5 1 G5 2 E5 6 G5 3 A5 1 G5 2 E5 6 D6 4 D6 2 B5 6 C6 4 C6 2 G5 6 A5 4 A5 2 C6 3 B5 1 A5 2 G5 3 A5 1 G5 2 E5 6 A5 4 A5 2 C6 3 B5 1 A5 2 G5 3 A5 1 G5 2 E5 6 D6 4 D6 2 F6 3 D6 1 B5 2 C6 6 E6 6 C6 3 G5 1 E5 2 G5 3 F5 1 D5 2 C5 12";
+  // Public-domain carols as [note, eighths] pairs, converted from published ABC transcriptions (R = rest).
+  const SONGS = [
+    { name: "Silent Night", bpm: 0.34, notes: SILENT_NIGHT },
+    { name: "Jingle Bells", bpm: 0.15, notes: "E5 2 E5 2 E5 4 E5 2 E5 2 E5 4 E5 2 G5 2 C5 3 D5 1 E5 8 F5 2 F5 2 F5 3 F5 1 F5 2 E5 2 E5 2 E5 1 E5 1 E5 2 D5 2 D5 2 E5 2 D5 4 G5 4 E5 2 E5 2 E5 4 E5 2 E5 2 E5 4 E5 2 G5 2 C5 3 D5 1 E5 8 F5 2 F5 2 F5 3 F5 1 F5 2 E5 2 E5 2 E5 1 E5 1 G5 2 G5 2 F5 2 D5 2 C5 8 G4 2 E5 2 D5 2 C5 2 G4 6 G4 1 G4 1 G4 2 E5 2 D5 2 C5 2 A4 8 A4 2 F5 2 E5 2 D5 2 B4 8 G5 2 G5 2 F5 2 D5 2 E5 8 G4 2 E5 2 D5 2 C5 2 G4 8 G4 2 E5 2 D5 2 C5 2 A4 6 A4 2 A4 2 F5 2 E5 2 D5 2 G5 2 G5 2 G5 3 G5 1 A5 2 G5 2 F5 2 D5 2 C5 4 G5 4" },
+    { name: "Deck the Halls", bpm: 0.2, notes: "D6 1.5 C6 0.5 B5 1 A5 1 G5 1 G5 0.5 A5 0.5 B5 1 G5 1 A5 0.5 B5 0.5 C6 0.5 A5 0.5 B5 1.5 A5 0.5 G5 1 F#5 1 G5 2 D6 1 D6 0.5 C6 0.5 B5 1 A5 1 G5 1.5 A5 0.5 B5 1 G5 1 A5 0.5 B5 0.5 C6 0.5 A5 0.5 B5 1.5 A5 0.5 G5 1 F#5 1 G5 2 A5 1 A5 0.5 B5 0.5 C6 1 A5 1 B5 1 B5 0.5 C6 0.5 D6 1 A5 1 B5 0.5 A#5 0.5 B5 0.5 C6 0.5 D6 1 G6 1 F#6 1 E6 1 D6 0.5 A5 0.5 B5 0.5 C6 0.5 D6 1.5 C6 0.5 B5 1.5 A5 0.5 G5 0.5 F#5 0.5 G5 0.5 A5 0.5 B5 1 G5 1 A5 0.5 E6 0.5 C6 0.5 A5 0.5 D6 1.5 G5 0.5 G5 1 F#5 1 G5 2" },
+    { name: "We Wish You a Merry Christmas", bpm: 0.2, notes: "D5 2 G5 2 G5 1 A5 1 G5 1 F#5 1 E5 2 E5 2 E5 2 A5 2 A5 1 B5 1 A5 1 G5 1 F#5 2 D5 2 D5 2 B5 2 B5 1 C6 1 B5 1 A5 1 G5 2 E5 2 D5 1 D5 1 E5 2 A5 2 F#5 2 G5 6" },
+    { name: "O Christmas Tree", bpm: 0.22, notes: "G4 1 C5 1 C5 1 C5 3 G4 1 D5 1 D5 1 D5 3 G4 1 E5 1 C5 1 F5 2 E5 2 D5 2 C5 2 R 1 G5 1 G5 1 G5 1 G5 3 A5 1 F5 1 F5 1 F5 3 F5 1 E5 1 E5 1 E5 3 E5 1 D5 1 D5 1 D5 3 G4 1 C5 1 C5 1 C5 3 G4 1 D5 1 D5 1 D5 3 G4 1 E5 1 C5 1 F5 2 E5 2 D5 2 C5 2 R 1" },
+    { name: "Auld Lang Syne", bpm: 0.22, notes: "E5 1 A5 2 A5 1.5 C#6 0.5 B5 1.5 A5 0.5 B5 1.5 C#6 0.5 A5 1 A5 1 A5 1.5 A6 0.5 F#6 2 F#6 1.5 A6 0.5 E6 0.5 C#6 1.5 C#6 1.5 A5 0.5 B5 1.5 A5 0.5 B5 1.5 C#6 0.5 A5 1.5 F#5 0.5 E5 1.5 F#5 0.5 A5 2 A5 1 A6 1 E6 0.5 C#6 1.5 C#6 1.5 A5 0.5 B5 1.5 A5 0.5 B5 1.5 C#6 0.5 E6 0.5 C#6 1.5 C#6 1.5 E6 0.5 F#6 1.5 G#6 0.5 A6 1.5 F#6 0.5 E6 1.5 C#6 0.5 C#6 1.5 A5 0.5 B5 1.5 A5 0.5 B5 1.5 C#6 0.5 A5 1.5 F#5 0.5 E5 1.5 F#5 0.5 A5 2 A5 1" },
+    { name: "Greensleeves", bpm: 0.2, notes: "A5 1 C6 2 D6 1 E6 1.5 F6 0.5 E6 1 D6 2 B5 1 G5 1.5 A5 0.5 B5 1 C6 2 A5 1 A5 1.5 G#5 0.5 A5 1 B5 2 G#5 1 E5 2 A5 1 C6 2 D6 1 E6 1.5 F6 0.5 E6 1 D6 2 B5 1 G5 1.5 A5 0.5 B5 1 C6 2 B5 1 A5 1 G#5 1.5 F#5 0.5 G#5 1 A5 2 A5 1 A5 3 G6 3 G6 1.5 F#6 0.5 E6 1 D6 2 B5 1 G5 1.5 A5 0.5 B5 1 C6 2 A5 1 A5 1.5 G#5 0.5 A5 1 B5 2 G#5 1 E5 3 G6 3 G6 1.5 F#6 0.5 E6 1 D6 2 B5 1 G5 1.5 A5 0.5 B5 1 C6 2 A5 1 G#5 1.5 F#5 0.5 G#5 1 A5 3 A5 3" },
+    { name: "The First Noel", bpm: 0.2, notes: "F#5 1 E5 1 D5 3 E5 1 F#5 1 G5 1 A5 4 B5 1 C#6 1 D6 2 C#6 2 B5 2 A5 4 B5 1 C#6 1 D6 2 C#6 2 B5 2 A5 2 B5 2 C#6 2 D6 2 A5 2 G5 2 F#5 4 F#5 1 E5 1 D5 3 E5 1 F#5 1 G5 1 A5 4 B5 1 C#6 1 D6 2 C#6 2 B5 2 A5 4 B5 1 C#6 1 D6 2 C#6 2 B5 2 A5 2 B5 2 C#6 2 D6 2 A5 2 G5 2 F#5 4 F#5 1 E5 1 D5 3 E5 1 F#5 1 G5 1 A5 4 D6 1 C#6 1 B5 4 B5 2 A5 6 D6 2 C#6 2 B5 2 A5 2 B5 2 C#6 2 D6 2 A5 2 G5 2 F#5 4" },
+    { name: "God Rest Ye Merry, Gentlemen", bpm: 0.17, notes: "E5 2 E5 2 B5 2 B5 2 A5 2 G5 2 F#5 2 E5 2 D5 2 E5 2 F#5 2 G5 2 A5 2 B5 6 E5 2 E5 2 B5 2 B5 2 A5 2 G5 2 F#5 2 E5 2 D5 2 E5 2 F#5 2 G5 2 A5 2 B5 6 B5 2 C6 2 A5 2 B5 2 C6 2 D6 2 E6 2 B5 2 A5 2 G5 2 E5 2 F#5 2 G5 2 A5 4 G5 2 A5 2 B5 4 C6 2 B5 2 B5 2 A5 2 G5 2 F#5 2 E5 4 G5 1.333 F#5 1.333 E5 1.333 A5 4 G5 2 A5 2 B5 2 C6 2 D6 2 E6 2 B5 2 A5 2 G5 2 F#5 2 E5 8 E5 6" },
+    { name: "O Come, All Ye Faithful", bpm: 0.2, notes: "F5 2 F5 4 C5 2 F5 2 G5 4 C5 4 A5 2 G5 2 A5 2 A#5 2 A5 4 G5 2 F5 2 F5 4 E5 2 D5 2 E5 2 F5 2 G5 2 A5 2 E5 4 D5 3 C5 1 C5 6 R 2 C6 4 A#5 2 A5 2 A#5 4 A5 4 G5 2 A5 2 F5 2 G5 2 E5 3 D5 1 C5 2 F5 2 F5 2 E5 2 F5 2 G5 2 F5 4 C5 2 A5 2 A5 2 G5 2 A5 2 A#5 2 A5 4 G5 2 A5 2 A#5 2 A5 2 G5 2 F5 2 E5 4 F5 2 A#5 2 A5 4 G5 3 F5 1 F5 6 R 2" },
+  ];
+  let songIdx = -1, lastSong = "";
+  const nextSong = () => { let i; do { i = Math.floor(Math.random() * SONGS.length); } while (i === songIdx && SONGS.length > 1); songIdx = i; lastSong = SONGS[i].name; return SONGS[i]; };
   const NOTE_IDX = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
-  const noteHz = (n) => 440 * Math.pow(2, (NOTE_IDX[n[0]] + (parseInt(n.slice(1), 10) - 4) * 12) / 12);
+  const noteHz = (n) => { const acc = n[1] === "#" ? 1 : n[1] === "b" ? -1 : 0; return 440 * Math.pow(2, (NOTE_IDX[n[0]] + acc + (parseInt(n.slice(acc ? 2 : 1), 10) - 4) * 12) / 12); };
   function musicBoxNote(f, t0, vol) {
     [[1, 1], [3.01, 0.18], [5.4, 0.05]].forEach(([m, a]) => {
       const o = actx.createOscillator(), g = actx.createGain();
@@ -2968,12 +3061,13 @@ body:not(.g2) .mug .steam { display: none; }
     clearTimeout(musicTimer);
     musicTimer = setTimeout(() => {
       if (!actx || !musicOn) return;
-      const tok = SILENT_NIGHT.split(" ");
+      const song = nextSong(), tok = song.notes.split(" ");
       let t = actx.currentTime + 0.1;
-      const eighth = 0.34 * (0.97 + Math.random() * 0.06);
+      const eighth = song.bpm * (0.97 + Math.random() * 0.06);
+      setDancing(true, (tok.length / 2) * eighth * 2.2);
       for (let i = 0; i < tok.length; i += 2) {
-        const len = parseInt(tok[i + 1], 10) * eighth;
-        musicBoxNote(noteHz(tok[i]), t + rand(0, 0.015), 0.045);
+        const len = parseFloat(tok[i + 1]) * eighth;
+        if (tok[i] !== "R") musicBoxNote(noteHz(tok[i]), t + rand(0, 0.015), 0.045);
         t += len;
       }
       scheduleMusic(t - actx.currentTime + 14);   // a quiet pause, then wind it up again
@@ -4388,10 +4482,10 @@ body:not(.g2) .mug .steam { display: none; }
   const cam = {
     rx: 6, ry: -4, tx: 6, ty: -4,     // rotation current / target
     yaw: 0, pitch: 0,                 // drag offsets
-    zoom: 0.58, zoomT: 0.62, fx: 700, fy: 790, fxT: 700, fyT: 790,     // keep in step with HOME
+    zoom: 0.62, zoomT: 0.675, fx: 700, fy: 792, fxT: 700, fyT: 792,     // keep in step with HOME
   };
   let fitScale = 1;
-  const HOME = { x: 700, y: 790, z: 0.62 };   // default view: whole room incl. the fireplace
+  const HOME = { x: 700, y: 792, z: 0.675 };   // default view: whole room incl. the fireplace
 
   function fit() {
     const vw = window.innerWidth, vh = window.innerHeight;
@@ -4694,9 +4788,38 @@ body:not(.g2) .mug .steam { display: none; }
     else if (!on && clayTimer) { clearInterval(clayTimer); clayTimer = 0; ["--cx", "--cy", "--cr"].forEach((k) => root.style.removeProperty(k)); }
     if (!quiet) toast(on ? "Claymation mode on" : "Claymation mode off");
   }
+
+  // ---- Master list of every game, with a screenshot of each
+  const gl = $("glist");
+  const SHOT = (u) => "https://s0.wp.com/mshots/v1/" + encodeURIComponent(u) + "?w=520&h=325";
+  function buildGameList() {
+    const grid = $("glistGrid"); if (grid.childElementCount) return;
+    const items = [];
+    GAMES.forEach((g) => {
+      if (g.links) g.links.forEach((l) => items.push({ day: g.day, title: l.label, url: l.url, icon: g.icon, shot: l.shot }));
+      else if (g.url) items.push({ day: g.day, title: g.title, url: g.url, icon: g.icon, shot: g.shot });
+    });
+    $("glistCount").textContent = items.length + " games";
+    items.forEach((it) => {
+      const a = document.createElement("a"); a.className = "gcard"; a.href = it.url; a.target = "_blank"; a.rel = "noopener";
+      const sh = document.createElement("div"); sh.className = "gshot"; sh.textContent = it.icon;
+      const img = document.createElement("img"); img.loading = "lazy"; img.alt = it.title + " screenshot"; img.src = it.shot || SHOT(it.url);
+      img.addEventListener("error", () => img.remove()); sh.appendChild(img);
+      const info = document.createElement("div"); info.className = "ginfo";
+      info.innerHTML = '<div class="gtitle"></div><div class="gday"></div>';
+      info.firstChild.textContent = it.title; info.lastChild.textContent = "Day " + it.day + " · December " + unlockDate(it.day);
+      a.append(sh, info); grid.appendChild(a);
+    });
+  }
+  const openGames = () => { buildGameList(); gl.classList.add("show"); gl.setAttribute("aria-hidden", "false"); $("glistClose").focus({ preventScroll: true }); };
+  const closeGames = () => { gl.classList.remove("show"); gl.setAttribute("aria-hidden", "true"); };
+  $("listBtn").addEventListener("click", () => { ensureAudio(); sfx.click(); openGames(); });
+  $("glistClose").addEventListener("click", closeGames);
+  gl.addEventListener("click", (e) => { if (e.target === gl) closeGames(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && gl.classList.contains("show")) closeGames(); });
   $("clayBtn").addEventListener("click", () => { ensureAudio(); sfx.click(); setClay(!body.classList.contains("clay")); });
   $("clayToggle").addEventListener("change", () => setClay($("clayToggle").checked));
-  try { if (JSON.parse(localStorage.getItem("frostbound:clay")) === true) setClay(true, true); } catch (_) { /* none */ }
+  try { if (JSON.parse(localStorage.getItem("frostbound:clay")) !== false) setClay(true, true); } catch (_) { /* none */ }
   try { if (JSON.parse(localStorage.getItem("frostbound:unlockAll")) === true) { $("previewToggle").checked = true; refreshCells(); updateStatus(); } } catch (_) { /* none */ }
   $("replayBtn").addEventListener("click", () => {
     store.set("advHouse.seenIntro", false);
@@ -4832,7 +4955,7 @@ body:not(.g2) .mug .steam { display: none; }
 
   function startScene() {
     lightsOn = 0;
-    cam.zoom = 0.58;
+    cam.zoom = 0.62;
     flames.forEach((f, i) => setTimeout(() => f.classList.add("lit"), 300 + i * 260));
     setTimeout(() => toast("Open today\u2019s drawer to find a game · ⚙ for graphics"), 1800);
   }

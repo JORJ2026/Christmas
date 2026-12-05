@@ -143,3 +143,8 @@ Days 1 to 19 each hold one or two games (the earlier multi-game drawers were spl
 
 ### v2.5.1
 - Calendar drawer 20 (I Love You) now opens on December 25.
+
+## v2.6 — Calendar polish
+- Claymation mode is on by default; the camera starts a little closer (still framing the cats, fireplace and drawers).
+- Music box is now a small dancing Santa on the mantel (click for the next carol). Ten carols shuffle: Silent Night plus nine melodies converted from published ABC transcriptions (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas, O Christmas Tree, Auld Lang Syne, Greensleeves, The First Noel, God Rest Ye Merry Gentlemen, O Come All Ye Faithful).
+- Gear panel > "All games: master list" shows every game with a screenshot. The Frostbound shot is bundled; the others load from the WordPress mshots screenshot service and fall back to an icon.
