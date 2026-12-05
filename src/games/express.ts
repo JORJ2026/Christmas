@@ -4,7 +4,7 @@ import { pal, drawSnowman, drawGift, drawStar, sky, drawTree, drawCandyCane, Sno
 import { text, panel, bar, hudStrip } from '../engine/ui';
 import type { Engine } from '../engine/engine';
 
-const TS = 48, ROWS = 15;
+const TS = 48, ROWS = 15, LPW = 5; // levels per world: 4 regular levels, then the boss
 const T = { E: 0, SNOW: 1, ICE: 2, CRUMB: 3, BOUNCE: 4, CR: 5, CL: 6, SPIKE: 7, BLOCK: 8 };
 const solid = (t: number) => t === 1 || t === 2 || t === 3 || t === 4 || t === 5 || t === 6 || t === 8;
 interface WorldDef { name: string; top: string; body: string; sky: [string, string]; blurb: string; boss: string; accent: string }
@@ -17,7 +17,7 @@ const WORLDS: WorldDef[] = [
   { name: 'North Pole Village', top: '#ffffff', body: '#7a4e3a', sky: ['#0c1030', '#4a3a78'], accent: '#ffd36b', boss: 'The Grumpus', blurb: 'The final stretch: every danger at once, and Santa waits at the end.' },
 ];
 function shade(hex: string, f: number) { const n = parseInt(hex.slice(1), 16); const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * f))); return `rgb(${c(n >> 16)},${c((n >> 8) & 255)},${c(n & 255)})`; }
-const lvName = (i: number) => { const w = Math.floor(i / 8), l = i % 8; return l === 7 ? `${WORLDS[w].name}: ${WORLDS[w].boss}` : `${WORLDS[w].name} ${w + 1}-${l + 1}`; };
+const lvName = (i: number) => { const w = Math.floor(i / LPW), l = i % LPW; return l === LPW - 1 ? `${WORLDS[w].name}: ${WORLDS[w].boss}` : `${WORLDS[w].name} ${w + 1}-${l + 1}`; };
 
 interface Gift { x: number; y: number; got: boolean }
 interface Enemy { x: number; y: number; w: number; h: number; vx: number; type: 'walk' | 'fly' | 'saw'; ox: number; oy: number; range: number; alive: boolean; t: number }
@@ -30,8 +30,8 @@ interface Proj { x: number; y: number; vx: number; vy: number; r: number; grav: 
 interface Map { cols: number; grid: Uint8Array; gifts: Gift[]; enemies: Enemy[]; plats: Plat[]; icicles: Icicle[]; winds: Wind[]; checks: Check[]; signs: Sign[]; goalX: number; goalY: number; start: { x: number; y: number }; boss?: boolean }
 
 export function generate(world: number, lv: number, seed: number, diffMul: number): Map {
-  const r = mulberry32(seed * 31 + world * 7 + lv), d = clamp((world * 8 + lv) / 47, 0, 1), dd = clamp(d * diffMul, 0, 1.2);
-  const cap = 140 + Math.floor(d * 70);
+  const r = mulberry32(seed * 31 + world * 7 + lv), d = clamp((world * LPW + lv) / (6 * LPW - 1), 0, 1), dd = clamp(d * diffMul, 0, 1.2);
+  const cap = 150 + Math.floor(d * 80);
   const cols: number[][] = []; // each col: top row, tile type of the top (rows below are snow/body)
   const m: Map = { cols: 0, grid: new Uint8Array(0), gifts: [], enemies: [], plats: [], icicles: [], winds: [], checks: [], signs: [], goalX: 0, goalY: 0, start: { x: 3 * TS, y: 9 * TS } };
   const extra: [number, number, number][] = []; // x,y,tile overrides
@@ -80,12 +80,12 @@ export function generate(world: number, lv: number, seed: number, diffMul: numbe
   if (world === 0 && lv === 1) signAt(2, 'Jump again in mid-air for a double jump!');
   if (world === 0 && lv === 2) signAt(2, 'Hold jump while falling to glide on your scarf.');
   if (world === 0 && lv === 3) signAt(2, 'Press Down while running to slide under low tunnels.');
-  if (world === 0 && lv === 4) signAt(2, 'Land on gremlins from above to stomp them!');
+  if (world === 0 && lv === 2) signAt(30, 'Land on gremlins from above to stomp them!');
   if (first && world > 0) signAt(2, WORLDS[world].blurb);
   let sinceCheck = 0, chunksN = 0;
   const pool = table[world];
   while (X() < cap) {
-    const pickC = (world === 0 && lv < 2 && chunksN < 6) ? pick(r, ['flat', 'gap', 'step']) : (world === 0 && lv === 3 && chunksN === 1) ? 'tunnel' : (world === 0 && lv === 4 && chunksN === 1) ? 'enemies' : pick(r, pool);
+    const pickC = (world === 0 && lv < 2 && chunksN < 6) ? pick(r, ['flat', 'gap', 'step']) : (world === 0 && lv === 3 && chunksN === 1) ? 'tunnel' : (world === 0 && lv === 2 && chunksN === 1) ? 'enemies' : pick(r, pool);
     const x0 = X(); chunks[pickC](); chunksN++;
     if (r() < 0.5 || X() - x0 < 5) ground(2, fl);
     sinceCheck += X() - x0;
@@ -117,13 +117,13 @@ class Run implements LevelRun {
   cam = 0; time = 0; deaths = 0; got = 0; check = 0; spawn = { x: 0, y: 0 }; crumb = new Map<number, number>(); crumbGone: { i: number; t: number }[] = [];
   boss: Boss | null = null; projs: Proj[] = []; bossHeld = 0; won = 0; par: number; ph = 0; hat: SnowmanLook['hat'] = 'beanie'; glideMax: number; jumpMul: number; spdMul: number; magnet: number; coyoteMax: number; hint = ''; hintT = 0; stompCombo = 0; invT = 0; peakVy = 0; saws: number[] = []; flash = 0; trailT = 0; bgT = 0;
   constructor(c: LevelCtx) {
-    this.c = c; this.e = c.engine; this.world = Math.floor(c.level / 8); this.lv = c.level % 8;
-    this.m = this.lv === 7 ? bossMap() : generate(this.world, this.lv, c.seed, [0.75, 1, 1.15][c.diff]);
+    this.c = c; this.e = c.engine; this.world = Math.floor(c.level / LPW); this.lv = c.level % LPW;
+    this.m = this.lv === LPW - 1 ? bossMap() : generate(this.world, this.lv, c.seed, [0.75, 1, 1.15][c.diff]);
     const o = c.profile.owned; this.glideMax = 1.2 + (o.glide ?? 0) * 0.5; this.jumpMul = 1 + (o.jump ?? 0) * 0.05; this.spdMul = 1 + (o.speed ?? 0) * 0.05; this.magnet = 40 + (o.magnet ?? 0) * 40; this.coyoteMax = 0.1 + (o.coyote ?? 0) * 0.06;
     for (const h of ['crown', 'wizard', 'antlers', 'santa', 'beanie'] as const) if (o['hat_' + h]) { this.hat = h as SnowmanLook['hat']; break; }
     this.spawn = { ...this.m.start }; this.p.x = this.spawn.x; this.p.y = this.spawn.y; this.p.glide = this.glideMax;
     this.par = this.m.boss ? 150 : this.m.cols * TS / 165 + 15;
-    if (this.lv === 7) this.boss = { x: 22 * TS, y: 12 * TS - 110, w: 90, h: 110, hp: 3 + (this.world >= 5 ? 2 : this.world >= 3 ? 1 : 0), max: 0, state: 'idle', t: 1.2, vx: 0, vy: 0, dir: -1, inv: 0, combo: 0, act: 0 };
+    if (this.lv === LPW - 1) this.boss = { x: 22 * TS, y: 12 * TS - 110, w: 90, h: 110, hp: 3 + (this.world >= 5 ? 2 : this.world >= 3 ? 1 : 0), max: 0, state: 'idle', t: 1.2, vx: 0, vy: 0, dir: -1, inv: 0, combo: 0, act: 0 };
     if (this.boss) { this.boss.max = this.boss.hp; this.hint = 'Stomp the boss on the head while it is dazed! Dodge everything else.'; this.hintT = 6; }
     this.e.music('express', 0.45 + this.world * 0.08);
   }
@@ -476,7 +476,7 @@ const def: GameDef = {
   id: 'express', title: 'North Pole Express', tagline: 'Deliver every gift. Dash, glide and stomp your way home.', color: '#2a3a90', theme: 'express',
   story: [
     'The sleigh broke down over the Frostbound Mountains, and every gift in Santa\'s sack has scattered across six frozen lands.',
-    'You are Pip, the smallest snowman in the workshop, and also the fastest. Run, double-jump, slide, glide and stomp through 48 levels to bring the gifts back.',
+    'You are Pip, the smallest snowman in the workshop, and also the fastest. Run, double-jump, slide, glide and stomp through 30 levels to bring the gifts back.',
     'At the end of each land waits a guardian who does not want you through. Reach the chimney at the end of each level. Merry Christmas is at stake!',
   ],
   ending: [
@@ -485,10 +485,10 @@ const def: GameDef = {
     'Pip tips a tiny hat. Somewhere above, bells ring. The Express is running again.',
   ],
   controls: ['Arrows / WASD: run', 'Space or Up: jump (again in air: double jump)', 'Hold jump while falling: glide', 'Down while running: slide', 'Stomp enemies from above', 'Esc / P: pause'],
-  campaignLevels: 48, levelName: lvName,
-  goal: (i) => (i % 8 === 7 ? 'Dodge the boss, wait until it is dazed, then stomp its head.' : 'Reach the goal on the right. Collect gifts for stars.'),
-  levelIntro: (i) => (i % 8 === 7 ? `Boss fight! ${WORLDS[Math.floor(i / 8)].boss} blocks the way. Wait until it is dazed, then stomp its head.` : `${WORLDS[Math.floor(i / 8)].blurb} Collect at least 80% of the gifts for a bonus star, and beat the par time for another.`),
-  levelMinutes: (i) => (i % 8 === 7 ? 2.2 : 1.1) + Math.floor(i / 8) * 0.05,
+  campaignLevels: 30, levelName: lvName,
+  goal: (i) => (i % LPW === LPW - 1 ? 'Dodge the boss, wait until it is dazed, then stomp its head.' : 'Reach the goal on the right. Collect gifts for stars.'),
+  levelIntro: (i) => (i % LPW === LPW - 1 ? `Boss fight! ${WORLDS[Math.floor(i / LPW)].boss} blocks the way. Wait until it is dazed, then stomp its head.` : `${WORLDS[Math.floor(i / LPW)].blurb} Collect at least 80% of the gifts for a bonus star, and beat the par time for another.`),
+  levelMinutes: (i) => (i % LPW === LPW - 1 ? 2.6 : 1.6) + Math.floor(i / LPW) * 0.05,
   shop, createLevel: (c) => new Run(c),
   emblem(g, x, y, t) { drawSnowman(g, x, y + 90, 2.8, { hat: 'beanie', hatColor: pal.red, scarf: pal.good, accent: '#fff', mood: 'grin', armAngle: 1.2, tilt: Math.sin(t * 6) * 0.05, lift: Math.abs(Math.sin(t * 3)) * 30 }); },
 };

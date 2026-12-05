@@ -86,3 +86,8 @@ Seventeen original characters (a lantern fawn, banjo snowman, patchwork fox, win
 - 2D games show a goal chip while playing, a Goal line and controls on each level intro, and the goal plus controls in the pause menu. 3D pause sheets show the controls too.
 - Floating feedback numbers for hits, kills, gifts, deliveries and coin spending in 3D; Difficulty (Easy/Normal/Hard) now also affects the 3D modes.
 - First launch shows a welcome sheet with a difficulty choice, the hub has a How to play page and a Continue shortcut to your last game.
+
+## v2.1 — Variety pass
+- Snowman Smash 3D: per-wave twists (blizzard, ambush, swarm, heavy hitters, whiteout) and a pick-one upgrade after every wave.
+- 3D modes: frost shards, landmark obelisks with treasure chests, and a rotating minimap in every mode.
+- North Pole Express: trimmed from 48 to 30 levels (4 levels + a boss per world), tighter pacing.

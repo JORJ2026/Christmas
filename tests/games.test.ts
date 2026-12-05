@@ -21,15 +21,15 @@ describe('content budget (design estimates)', () => {
   it('game feature counts match the design', () => {
     expect(smash.campaignLevels).toBe(10); expect(AMMO.length).toBe(12);
     expect(forge.campaignLevels).toBe(8); expect(ACC_COUNT).toBeGreaterThanOrEqual(60);
-    expect(express.campaignLevels).toBe(48); expect(TOWERS.length).toBe(8);
+    expect(express.campaignLevels).toBe(30); expect(TOWERS.length).toBe(8);
     expect(defense.campaignLevels).toBe(5); expect(defense.bonusLevels).toBe(1); expect(sleigh.campaignLevels).toBe(4);
   });
 });
 
 describe('express level generator', () => {
-  it('generates all 42 normal levels with sane invariants', () => {
-    for (let w = 0; w < 6; w++) for (let l = 0; l < 7; l++) {
-      const m = generate(w, l, 1000 + (w * 8 + l) * 77, 1);
+  it('generates all 24 normal levels with sane invariants', () => {
+    for (let w = 0; w < 6; w++) for (let l = 0; l < 4; l++) {
+      const m = generate(w, l, 1000 + (w * 5 + l) * 77, 1);
       expect(m.cols).toBeGreaterThanOrEqual(140);
       expect(m.gifts.length).toBeGreaterThan(20);
       expect(m.checks.length).toBeGreaterThanOrEqual(2);
@@ -64,6 +64,6 @@ describe('data integrity', () => {
     for (const d of GAMES) { const ids = (d.shop ?? []).map((s) => s.id); expect(new Set(ids).size).toBe(ids.length); for (const s of d.shop ?? []) expect(s.cost).toBeGreaterThan(0); }
   });
   it('express worlds produce boss levels on every 8th level', () => {
-    for (let w = 0; w < 6; w++) expect(express.levelName(w * 8 + 7)).toContain(':');
+    for (let w = 0; w < 6; w++) expect(express.levelName(w * 5 + 4)).toContain(':');
   });
 });

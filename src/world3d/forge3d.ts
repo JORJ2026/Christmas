@@ -3,6 +3,7 @@ import { Mode3D, World, Walker, makeSnowman, mat, rnd, clamp, TAU, dotTexture } 
 import { save } from '../engine/save';
 import { Cast } from './cast';
 import { Guide } from './guide';
+import { Discoveries } from './discover';
 
 const HATS = { top: { name: 'Top hat', c: 0x20232e }, santa: { name: 'Santa hat', c: 0xd22b3a }, beanie: { name: 'Beanie', c: 0x2aa68f } } as const;
 const SCARVES = [{ name: 'Red scarf', c: 0xd22b3a }, { name: 'Green scarf', c: 0x2a9a5a }, { name: 'Blue scarf', c: 0x3a7bd5 }, { name: 'Gold scarf', c: 0xf2c230 }];
@@ -26,7 +27,7 @@ export function forge3d(): Mode3D {
   const hatKeys = Object.keys(HATS) as HatK[], snowM = new THREE.MeshStandardMaterial({ color: 0xf6faff, roughness: 0.85, emissive: 0x2a3d70, emissiveIntensity: 0.5 });
   const trailM = new THREE.MeshBasicMaterial({ color: 0x8696b8, transparent: true, opacity: 0.55, depthWrite: false });
   const best = () => save.get<{ score: number; built: number }>('w3:forge', { score: 0, built: 0 });
-  let cast!: Cast, guide!: Guide;
+  let cast!: Cast, guide!: Guide, disc!: Discoveries;
   const mode: Mode3D = {
     id: 'forge', title: 'Frosty Forge',
     opts: { size: 420, seg: 140, amp: 22, flat: 70, trees: 420, villages: 3, treeClear: 38 },
@@ -34,6 +35,7 @@ export function forge3d(): Mode3D {
     mobileHelp: ['Left thumb: move · Right side: drag to look', 'ACT: roll a snowball / drop it on a glowing ring / dress a snowman', 'Roll over fresh snow to grow the ball. Base big, middle medium, head small.', `Build ${GOAL} snowmen and dress them to order.`],
     touch: [{ label: 'ACT', code: 'KeyE' }, { label: 'JUMP', code: 'Space' }, { label: 'RUN', code: 'ShiftLeft' }],
     init(world) { w = world; w.dbg.pl = () => pl; cast = new Cast(w);
+      disc = new Discoveries(w, 'forge'); disc.scatter(165, 18, 36); for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.9, r = 70 + (i % 2) * 40; disc.landmark(Math.cos(a) * r, Math.sin(a) * r); }
       { let sx = NaN, sz = NaN; const plotT = () => { let b: Plot | null = null, bd = 1e9; for (const p of plots) { if (p.state !== 'empty') continue; const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; b = p; } } return b ? new THREE.Vector3(b.x, 0, b.z) : null; };
         guide = new Guide(w, 'forge', [
           { text: 'Move around: WASD', touchText: 'Drag the left side of the screen to move', done: () => { if (Number.isNaN(sx)) { sx = pl.pos.x; sz = pl.pos.z; } return Math.hypot(pl.pos.x - sx, pl.pos.z - sz) > 5; } },
@@ -55,6 +57,7 @@ export function forge3d(): Mode3D {
     (p.sign.material as THREE.SpriteMaterial).map!.needsUpdate = true;
   }
   function reset() {
+    disc?.reset();
     for (const p of plots) { w.scene.remove(p.g, p.ring, p.sign); } for (const i of items) w.scene.remove(i.m); for (const l of loose) w.scene.remove(l.m); if (rolling) w.scene.remove(rolling.m);
     plots = []; items = []; loose = []; rolling = null; hatHeld = scarfHeld = null; built = 0; score = 0; over = false; w.ended = false;
     if (!pl) { pl = new Walker(w, makeSnowman({ hat: 'beanie', scarf: 0xf2c230 })); pl.speed = 9; for (let i = 0; i < 120; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(1, 14), trailM); m.rotation.x = -Math.PI / 2; m.visible = false; w.scene.add(m); trail.push(m); } }
@@ -144,7 +147,8 @@ export function forge3d(): Mode3D {
       else { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), snowM); m.castShadow = true; m.scale.setScalar(0.5); w.scene.add(m); rolling = { m, r: 0.5 }; w.sfx('click'); }
     }
     cast.update(dt, pl.pos, pl.vel); guide.update(dt, pl.pos);
-    w.setHud(hud() + cast.hud() + guide.html());
+    disc.update(dt, pl.pos, (kind) => { score += kind === 'shard' ? 20 : 120; if (kind === 'chest') w.toast('Treasure! +120 score', 2200); });
+    w.setHud(hud() + cast.hud() + disc.hud() + disc.minimap(pl.pos, w.camYaw, 80, plots.filter((p) => p.state !== 'done').map((p) => ({ x: p.x, z: p.z, c: '#7dff9a' }))) + guide.html());
   }
   function hud() {
     const b = best(), r = rolling ? rolling.r : 0, want = r >= 1.4 ? 'BASE size' : r >= 0.8 ? 'MIDDLE size' : r >= 0.45 ? 'HEAD size' : 'tiny';

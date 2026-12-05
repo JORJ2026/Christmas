@@ -3,6 +3,7 @@ import { Mode3D, World, Walker, makeSnowman, mat, rnd, TAU, dotTexture, clamp } 
 import { save } from '../engine/save';
 import { Cast } from './cast';
 import { Guide } from './guide';
+import { Discoveries } from './discover';
 
 interface Plat { m: THREE.Mesh; x: number; y: number; z: number; hw: number; type: 'static' | 'move' | 'crumble' | 'bounce'; ax: number; az: number; ph: number; sp: number; cr: number; fall: number; ox: number; oy: number; oz: number; dx: number; dz: number; cp: boolean }
 interface Gift { m: THREE.Object3D; x: number; y: number; z: number; got: boolean; cache: number }
@@ -14,7 +15,7 @@ export function express3d(): Mode3D {
   let cp: { x: number; y: number; z: number } | null = null, trainT = 0, standing: Plat | null = null, hint = ''; const cacheMesh: THREE.Object3D[] = [], cachePos: THREE.Vector3[] = [];
   let train: THREE.Group | null = null, offGround = 0;
   const best = () => save.get<{ time: number; gifts: number }>('w3:express', { time: 0, gifts: 0 });
-  let cast!: Cast, guide!: Guide;
+  let cast!: Cast, guide!: Guide, disc!: Discoveries;
   const mode: Mode3D = {
     id: 'express', title: 'North Pole Express',
     opts: { size: 560, seg: 170, amp: 46, flat: 60, trees: 380, villages: 2, treeClear: 34, fog: 0.0062 },
@@ -24,6 +25,7 @@ export function express3d(): Mode3D {
     init(world) {
       w = world; w.dbg.pl = () => pl; w.groundFn = (x, z, y) => { let b: number | null = null; for (const p of plats) { if (p.fall > 0.9) continue; if (Math.abs(x - p.x) <= p.hw && Math.abs(z - p.z) <= p.hw) { const top = p.y + 0.4; if (top <= y && (b === null || top > b)) b = top; } } return b; };
       cast = new Cast(w); reset();
+      disc = new Discoveries(w, 'express'); { const st2 = plats.filter((p) => p.type !== 'crumble' && p.hw >= 1.6); st2.forEach((p, i) => { if (i % 3 === 1) disc.addShard(p.x, p.y + 2.6, p.z); }); }
       { let sx = NaN, sz = NaN; const cacheT = () => { let b: THREE.Vector3 | null = null, bd = 1e9; cachePos.forEach((p, i) => { if (caches[i]) return; const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < bd) { bd = d; b = p; } }); return b as THREE.Vector3 | null; };
         guide = new Guide(w, 'express', [
           { text: 'Move around: WASD', touchText: 'Drag the left side of the screen to move', done: () => { if (Number.isNaN(sx)) { sx = pl.pos.x; sz = pl.pos.z; } return Math.hypot(pl.pos.x - sx, pl.pos.z - sz) > 5; } },
@@ -45,6 +47,7 @@ export function express3d(): Mode3D {
     plats.push(p); return p;
   }
   function reset() {
+    disc?.reset();
     for (const p of plats) w.scene.remove(p.m); for (const g of gifts) w.scene.remove(g.m); for (const c of cacheMesh) w.scene.remove(c);
     plats = []; gifts = []; cacheMesh.length = 0; cachePos.length = 0; caches.fill(false); collected = 0; t = 0; over = false; cp = null; w.ended = false;
     if (!pl) { pl = new Walker(w, makeSnowman({ hat: 'top', scarf: 0x3a7bd5 })); pl.speed = 9; pl.maxJumps = 2; pl.jumpV = 12.5; }
@@ -114,7 +117,8 @@ export function express3d(): Mode3D {
     let nd = 1e9, ni = -1; cachePos.forEach((p, i) => { if (!caches[i]) { const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z); if (d < nd) { nd = d; ni = i; } } });
     hint = ni >= 0 ? arrow(cachePos[ni], nd, ni) : '';
     cast.update(dt, pl.pos, pl.vel); guide.update(dt, pl.pos);
-    w.setHud(hud() + cast.hud() + guide.html());
+    disc.update(dt, pl.pos, () => { /* shards are pure collectibles here */ });
+    w.setHud(hud() + cast.hud() + disc.hud() + disc.minimap(pl.pos, w.camYaw, 120, cachePos.filter((_, i) => !caches[i]).map((p) => ({ x: p.x, z: p.z, c: '#ffd36b' }))) + guide.html());
   }
   function arrow(p: THREE.Vector3, d: number, i: number) {
     const ang = Math.atan2(p.x - pl.pos.x, p.z - pl.pos.z) - (w.camYaw + Math.PI), deg = -(ang * 180) / Math.PI;

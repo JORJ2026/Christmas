@@ -3,6 +3,7 @@ import { Mode3D, World, makeSnowman, mat, rnd, clamp, TAU, dotTexture, hash2 } f
 import { save } from '../engine/save';
 import { Cast } from './cast';
 import { Guide } from './guide';
+import { Discoveries } from './discover';
 
 interface House { x: number; z: number; ty: number; m: THREE.Group }
 interface Wraith { g: THREE.Group; hp: number; cd: number; ph: number; sp: number }
@@ -16,7 +17,7 @@ export function sleigh3d(): Mode3D {
   let yaw = 0, pitch = 0, roll = 0, speed = 30, hp = 6, delivered = 0, timeLeft = 540, score = 0, over = false, fireCd = 0, inv = 0, spawnT = 4, kills = 0, scrape = 0, kt = 0;
   const best = () => save.get<{ delivered: number; score: number }>('w3:sleigh', { delivered: 0, score: 0 });
   const boltG = new THREE.SphereGeometry(0.7, 8, 6);
-  let cast!: Cast, guide!: Guide; const zeroV = new THREE.Vector3();
+  let cast!: Cast, guide!: Guide, disc!: Discoveries; const zeroV = new THREE.Vector3();
   const mode: Mode3D = {
     id: 'sleigh', title: 'Midnight Sleigh',
     opts: { size: 1700, seg: 220, amp: 70, flat: 90, trees: 1500, villages: 0, treeClear: 60, fog: 0.0026 },
@@ -24,6 +25,7 @@ export function sleigh3d(): Mode3D {
     mobileHelp: ['Left thumb: steer and pitch · Right side: drag to steer too', 'FIRE shoots star bolts (hold) · GIFT drops a present · BOOST speeds up', 'Fly low over a golden beam, then tap GIFT. Do not scrape the ground!', `Deliver ${GOAL} gifts before dawn.`],
     touch: [{ label: 'FIRE', code: 'Mouse0' }, { label: 'GIFT', code: 'Space' }, { label: 'BOOST', code: 'ShiftLeft' }],
     init(world) { w = world; w.dbg.pos = () => pos; cast = new Cast(w);
+      disc = new Discoveries(w, 'sleigh'); for (let i = 0; i < 20; i++) { const a = rnd(0, TAU), r = rnd(120, 680), x = Math.cos(a) * r, z = Math.sin(a) * r; disc.addShard(x, w.height(x, z) + rnd(30, 70), z, true); }
       { let y0 = NaN; const houseT = () => { let b: House | null = null, bd = 1e9; for (const t of targets) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < bd) { bd = d; b = t; } } return b ? new THREE.Vector3(b.x, b.ty, b.z) : null; };
         guide = new Guide(w, 'sleigh', [
           { text: 'Steer the sleigh: move the mouse or use WASD', touchText: 'Drag to steer the sleigh', done: () => { if (Number.isNaN(y0)) y0 = yaw; return Math.abs(yaw - y0) > 0.35; } },
@@ -55,6 +57,7 @@ export function sleigh3d(): Mode3D {
   }
   function pickTargets() { targets = targets.filter((t) => !t.m.userData.done); const pool = houses.filter((h) => !h.m.userData.done && !targets.includes(h) && Math.hypot(h.x - pos.x, h.z - pos.z) > 120 && Math.hypot(h.x - pos.x, h.z - pos.z) < 600); while (targets.length < 3 && pool.length) targets.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); }
   function reset() {
+    disc?.reset();
     for (const wr of wraiths) w.scene.remove(wr.g); for (const b of bolts) w.scene.remove(b.m); for (const g of gifts) w.scene.remove(g.m);
     wraiths = []; bolts = []; gifts = []; houses.forEach((h) => { h.m.userData.done = false; h.m.children.forEach((c) => { if ((c as THREE.Mesh).material && (c as THREE.Mesh).userData.glow) (c as THREE.Mesh).userData.glow = false; }); }); targets = [];
     pos.set(0, w.height(0, 0) + 70, 60); yaw = Math.PI; pitch = 0.05; roll = 0; speed = 32; hp = 6; delivered = 0; timeLeft = 540; score = 0; over = false; kills = 0; inv = 0; spawnT = 6; w.ended = false; pickTargets();
@@ -116,7 +119,8 @@ export function sleigh3d(): Mode3D {
       if (dead) { w.scene.remove(b.m); bolts.splice(bolts.indexOf(b), 1); }
     }
     cast.update(dt, pos, zeroV); guide.update(dt, pos);
-    w.setHud(hud() + cast.hud() + guide.html());
+    disc.update(dt, pos, () => { score += 50; timeLeft = Math.min(600, timeLeft + 4); });
+    w.setHud(hud() + cast.hud() + disc.hud() + guide.html());
   }
   function hud() {
     let near: House | null = null, nd = 1e9; for (const t of targets) { const d = Math.hypot(t.x - pos.x, t.z - pos.z); if (d < nd) { nd = d; near = t; } }
